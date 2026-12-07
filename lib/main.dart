@@ -8,6 +8,7 @@ import 'state/catalog_controller.dart';
 import 'state/clients_controller.dart';
 import 'state/dashboard_controller.dart';
 import 'state/movements_controller.dart';
+import 'state/session_controller.dart';
 import 'state/settings_controller.dart';
 
 Future<void> main() async {
@@ -35,6 +36,12 @@ Future<void> main() async {
   final catalogs = CatalogController()..refresh();
   final appointments = AppointmentsController()..refresh();
 
+  // La sesión se resuelve antes del primer frame: si hay token guardado, el
+  // gate entra directo al negocio; si no, muestra el login. No llama al
+  // servidor en este punto, solo lee las preferencias.
+  final session = SessionController();
+  await session.restore();
+
   runApp(
     GestionSalonApp(
       settings: settings,
@@ -43,6 +50,7 @@ Future<void> main() async {
       clients: clients,
       catalogs: catalogs,
       appointments: appointments,
+      session: session,
     ),
   );
 }
