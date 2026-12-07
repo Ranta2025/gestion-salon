@@ -10,7 +10,7 @@ class AppDatabase {
   AppDatabase._();
 
   static const String _dbName = 'gestion_salon.db';
-  static const int _dbVersion = 3;
+  static const int _dbVersion = 4;
 
   static Database? _instance;
 
@@ -114,6 +114,21 @@ class AppDatabase {
         "DEFAULT 'scheduled'",
       );
     }
+    if (oldVersion < 4) {
+      // El id del servidor, al lado del id local. La app no puede usar el id
+      // del salón como PK: la base ya tiene filas con ids numéricos y las
+      // claves foráneas de appointments apuntan a ellos. Aditiva y nullable a
+      // propósito: las filas viejas quedan sin remote_id hasta que sincronicen.
+      //
+      // Se pregunta antes de agregar porque la columna puede existir ya: en un
+      // esquema de prueba construido con el `_onCreate` actual, o en una base
+      // que quedó a medio migrar. `ADD COLUMN` repetido revienta.
+      final columns = await db.rawQuery('PRAGMA table_info(clients)');
+      final hasRemoteId = columns.any((c) => c['name'] == 'remote_id');
+      if (!hasRemoteId) {
+        await db.execute('ALTER TABLE clients ADD COLUMN remote_id TEXT');
+      }
+    }
   }
 
   static Future<void> _onCreate(Database db, int version) async {
@@ -123,7 +138,8 @@ class AppDatabase {
         name TEXT NOT NULL,
         phone TEXT,
         notes TEXT,
-        created_at TEXT NOT NULL
+        created_at TEXT NOT NULL,
+        remote_id TEXT
       )
     ''');
 
