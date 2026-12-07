@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// Falló la API y el servidor ya dijo por qué.
@@ -18,7 +19,12 @@ class ApiException implements Exception {
 /// El salón no está: sin red, DNS caído o timeout. Se trata distinto de un error
 /// de negocio porque es lo que habilita el modo offline (S3).
 class ApiUnreachable extends ApiException {
-  ApiUnreachable([super.message = 'Sin conexión con el salón']);
+  ApiUnreachable({String message = 'Sin conexión con el salón', this.cause})
+      : super(message);
+
+  /// La excepción original (DNS, TLS, timeout...). La pantalla no la muestra,
+  /// pero sin ella "sin conexión" es imposible de diagnosticar.
+  final Object? cause;
 }
 
 /// 401: el token venció o no es válido. La app tiene que volver al login.
@@ -86,12 +92,15 @@ class ApiClient {
     try {
       final streamed = await _client.send(request).timeout(_timeout);
       response = await http.Response.fromStream(streamed).timeout(_timeout);
-    } on SocketException {
-      throw ApiUnreachable();
-    } on TimeoutException {
-      throw ApiUnreachable('El salón tardó demasiado en responder');
-    } on http.ClientException {
-      throw ApiUnreachable();
+    } on SocketException catch (e) {
+      throw _unreachable(method, uri, e);
+    } on TimeoutException catch (e) {
+      throw _unreachable(method, uri, e,
+          'El salón tardó demasiado en responder');
+    } on http.ClientException catch (e) {
+      throw _unreachable(method, uri, e);
+    } on HandshakeException catch (e) {
+      throw _unreachable(method, uri, e);
     }
 
     final map = _decode(response.body);
@@ -104,6 +113,16 @@ class ApiClient {
       throw ApiException(message, statusCode: response.statusCode);
     }
     return map;
+  }
+
+  ApiUnreachable _unreachable(String method, Uri uri, Object cause,
+      [String? message]) {
+    if (kDebugMode) {
+      debugPrint('[api] $method $uri -> ${cause.runtimeType}: $cause');
+    }
+    return message == null
+        ? ApiUnreachable(cause: cause)
+        : ApiUnreachable(message: message, cause: cause);
   }
 
   /// Una respuesta que no es JSON no puede tumbar la pantalla: se devuelve vacío

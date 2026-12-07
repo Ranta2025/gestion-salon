@@ -4,4 +4,15 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <application>
+        <!-- Debug only, experiment for the Android emulator on this machine: it
+             aborts (ud2 trap in libgfxstream_backend.so, host GL path) a couple of
+             seconds after a Flutter app draws its first frame with Impeller on
+             OpenGLES. Keys use the io.flutter.embedding.android. prefix; the
+             FlutterLoader. prefix only applies to the DEPRECATED_* flags. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
+    </application>
 </manifest>
