@@ -217,6 +217,44 @@ void main() {
     expect(h.appointments.pending.single.clientName, 'Ana');
   });
 
+  testWidgets('a cash close that fails says so inside the sheet',
+      (tester) async {
+    await start(tester, seed: (_) => addIncome(100));
+    await tester.ensureVisible(find.text('Cerrar la caja de hoy'));
+    await tapText(tester, 'Cerrar la caja de hoy');
+    await tester.runAsync(
+      () => db.execute('ALTER TABLE cash_closes RENAME TO broken'),
+    );
+
+    await tapText(tester, 'Confirmar cierre');
+
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.textContaining('No se pudo cerrar la caja'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the list of cash closes can be retried', (tester) async {
+    await start(tester);
+    await tester.runAsync(
+      () => db.execute('ALTER TABLE cash_closes RENAME TO broken'),
+    );
+    await tester.tap(find.byTooltip('Ajustes'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Cierres de caja');
+    expect(find.text('No se pudieron leer los cierres'), findsOneWidget);
+    await tester.runAsync(
+      () => db.execute('ALTER TABLE broken RENAME TO cash_closes'),
+    );
+
+    await tapText(tester, 'Reintentar');
+
+    expect(find.textContaining('Todavía no hay cierres'), findsOneWidget);
+  });
+
   testWidgets('the report includes what was added after opening it',
       (tester) async {
     final h = await start(tester);

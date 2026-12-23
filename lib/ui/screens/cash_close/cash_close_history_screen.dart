@@ -36,7 +36,9 @@ class _CashCloseHistoryScreenState extends State<CashCloseHistoryScreen> {
                 icon: Icons.error_outline,
                 message: 'No se pudieron leer los cierres',
                 actionLabel: 'Reintentar',
-                onAction: () => setState(() => _closes = _load()),
+                onAction: () => setState(() {
+                  _closes = _load();
+                }),
               ),
             );
           }

@@ -47,6 +47,7 @@ class _CashCloseSheet extends StatefulWidget {
 class _CashCloseSheetState extends State<_CashCloseSheet> {
   late final _note = TextEditingController(text: widget.previousNote);
   bool _busy = false;
+  bool _failed = false;
 
   @override
   void dispose() {
@@ -55,7 +56,10 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
   }
 
   Future<void> _close() async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
     final note = _note.text.trim();
     try {
       final close = await context
@@ -64,8 +68,11 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
       if (mounted) Navigator.pop(context, close);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _busy = false);
-      showMessage(context, 'No se pudo cerrar la caja. Intentá de nuevo.');
+      // Shown here: a snack bar would stay hidden behind the sheet.
+      setState(() {
+        _busy = false;
+        _failed = true;
+      });
     }
   }
 
@@ -117,6 +124,14 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
                 labelText: 'Nota del cierre (opcional)',
               ),
             ),
+            if (_failed)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text(
+                  'No se pudo cerrar la caja. Intentá de nuevo.',
+                  style: TextStyle(color: AppColors.expenseDeep),
+                ),
+              ),
             const SizedBox(height: 16),
             FilledButton.icon(
               icon: const Icon(Icons.lock_outline),
