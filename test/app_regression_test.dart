@@ -9,9 +9,7 @@ import 'package:gestion_salon/data/repositories/movement_repository.dart';
 import 'package:gestion_salon/services/export_service.dart';
 import 'package:gestion_salon/state/movements_controller.dart';
 import 'package:gestion_salon/ui/screens/appointments/appointment_form_screen.dart';
-import 'package:gestion_salon/ui/screens/auth/login_screen.dart';
 import 'package:gestion_salon/ui/screens/movements/movement_form_screen.dart';
-import 'package:http/http.dart' as http;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -37,17 +35,6 @@ void main() {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
     await settle(tester);
   }
-
-  testWidgets('signing out returns to the login', (tester) async {
-    final h = (await tester.runAsync(AppHarness.create))!;
-    await tester.runAsync(h.refreshAll);
-    await openApp(tester, h);
-
-    await tester.runAsync(h.session.signOut);
-    await settle(tester);
-
-    expect(find.byType(LoginScreen), findsOneWidget);
-  });
 
   testWidgets('opening the app does not notify during build', (tester) async {
     final h = (await tester.runAsync(AppHarness.create))!;
@@ -93,7 +80,7 @@ void main() {
     });
     await openApp(tester, h);
     tester.takeException();
-    await tester.runAsync(() => h.clients.search('Bea'));
+    h.clients.search('Bea');
 
     await open(
       tester,
@@ -161,46 +148,6 @@ void main() {
     final saved = await tester
         .runAsync(() => MovementRepository().byId(movement!.id!));
     expect(saved!.amount, 1500);
-  });
-
-  test('concurrent refreshes do not duplicate the salon clients', () async {
-    final h = await AppHarness.create(
-      server: (_) async => http.Response(
-        '{"clients":[{"id":"r1","name":"Ana"},{"id":"r2","name":"Bea"}]}',
-        200,
-      ),
-    );
-    await Future.wait([h.clients.refresh(), h.clients.refresh()]);
-    expect(await ClientRepository().search(''), hasLength(2));
-  });
-
-  test('an expired token found while resolving the salon ends the session',
-      () async {
-    // A session saved before the salon id existed.
-    final old = await AppHarness.create(
-      signedIn: false,
-      server: (_) async => http.Response('{}', 401),
-    );
-    old.session.api.token = 'old-token';
-    await old.clients.refresh();
-    expect(old.session.isSignedIn, isFalse);
-    expect(old.clients.loading, isFalse);
-  });
-
-  test('typing in the search box does not call the server', () async {
-    var reads = 0;
-    final h = await AppHarness.create(
-      server: (_) async {
-        reads++;
-        return http.Response('{"clients":[]}', 200);
-      },
-    );
-    await h.clients.refresh();
-    final before = reads;
-    for (final q in ['A', 'An', 'Ana']) {
-      await h.clients.search(q);
-    }
-    expect(reads, before);
   });
 
   test('deleting a used service keeps its name in the history', () async {

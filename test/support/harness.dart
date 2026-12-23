@@ -2,20 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestion_salon/app.dart';
 import 'package:gestion_salon/data/db/app_database.dart';
-import 'package:gestion_salon/services/api_client.dart';
 import 'package:gestion_salon/services/backup_service.dart';
 import 'package:gestion_salon/services/notification_service.dart';
-import 'package:gestion_salon/services/session_service.dart';
+import 'package:gestion_salon/services/updater.dart';
 import 'package:gestion_salon/state/appointments_controller.dart';
 import 'package:gestion_salon/state/catalog_controller.dart';
 import 'package:gestion_salon/state/clients_controller.dart';
 import 'package:gestion_salon/state/dashboard_controller.dart';
 import 'package:gestion_salon/state/link_controllers.dart';
 import 'package:gestion_salon/state/movements_controller.dart';
-import 'package:gestion_salon/state/session_controller.dart';
 import 'package:gestion_salon/state/settings_controller.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
+import 'package:gestion_salon/state/update_controller.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -50,47 +47,33 @@ Future<Database> openTestDatabase() async {
   return db;
 }
 
-/// The whole app over an in-memory database and a fake salon server.
+/// The whole app over an in-memory database.
 class AppHarness {
-  AppHarness._(this.session, BackupService? backup)
+  AppHarness._(BackupService? backup, Updater? updater)
       : settings = SettingsController(backup: backup),
+        updates = UpdateController(updater ?? PlatformUpdater()),
         dashboard = DashboardController(),
         movements = MovementsController(),
         catalogs = CatalogController(),
         appointments =
             AppointmentsController(notificationService: SilentNotifications()),
-        clients = ClientsController(session: session);
+        clients = ClientsController();
 
-  final SessionController session;
   final SettingsController settings;
+  final UpdateController updates;
   final DashboardController dashboard;
   final MovementsController movements;
   final CatalogController catalogs;
   final AppointmentsController appointments;
   final ClientsController clients;
 
-  /// Signed in unless [signedIn] is false. The server has no clients.
   static Future<AppHarness> create({
-    bool signedIn = true,
     BackupService? backup,
-    Future<http.Response> Function(http.Request)? server,
+    Updater? updater,
   }) async {
     await initializeDateFormatting('es');
-    SharedPreferences.setMockInitialValues(
-      signedIn ? {'api_token': 'tok', 'api_salon_id': 's1'} : {},
-    );
-    final session = SessionController(
-      session: SessionService(
-        api: ApiClient(
-          baseUrl: 'https://salon.test/api/v1',
-          client: MockClient(
-            server ?? (_) async => http.Response('{"clients":[]}', 200),
-          ),
-        ),
-      ),
-    );
-    await session.restore();
-    return AppHarness._(session, backup);
+    SharedPreferences.setMockInitialValues({});
+    return AppHarness._(backup, updater);
   }
 
   /// Loads everything and links the controllers, like `main()` does.
@@ -121,7 +104,7 @@ class AppHarness {
         clients: clients,
         catalogs: catalogs,
         appointments: appointments,
-        session: session,
+        updates: updates,
       );
 }
 

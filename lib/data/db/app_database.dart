@@ -122,15 +122,13 @@ class AppDatabase {
         "DEFAULT 'scheduled'",
       );
     }
+    // Versions 5 and 6 added remote_id and pending_sync for the salon account,
+    // which the app no longer has. Both columns stay: backups made with
+    // version 1.1.0 carry them, and so do the databases already upgraded.
     if (oldVersion < 5) {
       // Two builds used version 4 for different things: one added remote_id
       // and the other the indexes. Everything here checks what is already
       // there, so a database from either of them ends up complete.
-      //
-      // El id del servidor, al lado del id local. La app no puede usar el id
-      // del salón como PK: la base ya tiene filas con ids numéricos y las
-      // claves foráneas de appointments apuntan a ellos. Aditiva y nullable a
-      // propósito: las filas viejas quedan sin remote_id hasta que sincronicen.
       final columns = await db.rawQuery('PRAGMA table_info(clients)');
       if (!columns.any((c) => c['name'] == 'remote_id')) {
         await db.execute('ALTER TABLE clients ADD COLUMN remote_id TEXT');
@@ -139,8 +137,7 @@ class AppDatabase {
       await _createMovementIndexes(db);
     }
     if (oldVersion < 6) {
-      // Marks clients edited on this phone, so a read from the salon does not
-      // overwrite them. Its own version: a database already on 5 needs it too.
+      // Its own version: a database already on 5 needs it too.
       final columns = await db.rawQuery('PRAGMA table_info(clients)');
       if (!columns.any((c) => c['name'] == 'pending_sync')) {
         await db.execute(

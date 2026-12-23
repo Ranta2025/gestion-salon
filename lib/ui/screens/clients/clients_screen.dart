@@ -8,7 +8,6 @@ import '../../widgets/client_avatar.dart';
 import '../../widgets/client_form_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/ios_card.dart';
-import '../../widgets/notice_banner.dart';
 import 'client_detail_screen.dart';
 
 class ClientsScreen extends StatefulWidget {
@@ -60,27 +59,6 @@ class _ClientsScreenState extends State<ClientsScreen> {
             ),
           ),
         ),
-        SizedBox(
-          height: 4,
-          child: controller.syncing
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: LinearProgressIndicator(minHeight: 2),
-                )
-              : null,
-        ),
-        if (controller.stale && !controller.syncing)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: NoticeBanner(
-              icon: Icons.cloud_off_outlined,
-              text: controller.error ??
-                  'Sin conexión con el salón. La lista puede estar '
-                      'desactualizada.',
-              actionLabel: 'Reintentar',
-              onAction: controller.refresh,
-            ),
-          ),
         Expanded(
           child: clients.isEmpty
               ? Center(

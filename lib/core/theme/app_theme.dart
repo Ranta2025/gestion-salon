@@ -23,6 +23,12 @@ class AppColors {
   static const Color accent = Color(0xFFCFE3E6);
   static const Color accentDeep = Color(0xFF1F5C66);
 
+  /// Same tones as the app icon (tool/icon/mark.py).
+  static const List<Color> brandGradient = [
+    Color(0xFF2C7682),
+    Color(0xFF174850),
+  ];
+
   static const Color goal = Color(0xFFE0A93B);
   static const Color goalDeep = Color(0xFF7A5600);
   static const Color info = Color(0xFF5B9BC4);

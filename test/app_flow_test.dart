@@ -6,11 +6,12 @@ import 'package:gestion_salon/data/models/models.dart';
 import 'package:gestion_salon/data/repositories/client_repository.dart';
 import 'package:gestion_salon/data/repositories/movement_repository.dart';
 import 'package:gestion_salon/services/backup_service.dart';
-import 'package:gestion_salon/ui/screens/auth/login_screen.dart';
-import 'package:gestion_salon/ui/screens/clients/client_detail_screen.dart';
+import 'package:gestion_salon/services/updater.dart';
+import 'package:gestion_salon/ui/screens/home_shell.dart';
+import 'package:gestion_salon/ui/screens/splash/splash_screen.dart';
 import 'package:gestion_salon/ui/widgets/movement_tile.dart';
-import 'package:http/http.dart' as http;
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support/harness.dart';
@@ -21,6 +22,37 @@ class _PickedBackup extends BackupService {
 
   @override
   Future<String?> importBackup() => restoreBackup(content);
+}
+
+/// GitHub has version 1.3.0 and this phone 1.2.0.
+class _NewVersion implements Updater {
+  int checks = 0;
+  int? installed;
+
+  @override
+  Future<AppVersion> currentVersion() async =>
+      const AppVersion(name: '1.2.0', code: 5000);
+
+  @override
+  Future<UpdateInfo> fetchLatest() async {
+    checks++;
+    return UpdateInfo(
+      versionName: '1.3.0',
+      versionCode: 5001,
+      apkUrl: Uri.parse('https://github.com/'),
+      sha256: 'a' * 64,
+      notes: 'Más cosas',
+    );
+  }
+
+  @override
+  Future<bool> downloadAndInstall(
+    UpdateInfo info, {
+    void Function(double)? onProgress,
+  }) async {
+    installed = info.versionCode;
+    return true;
+  }
 }
 
 /// The daily paths through the real screens.
@@ -35,11 +67,10 @@ void main() {
   Future<AppHarness> start(
     WidgetTester tester, {
     Future<void> Function(AppHarness)? seed,
-    Future<http.Response> Function(http.Request)? server,
     BackupService? backup,
   }) async {
     final h = (await tester.runAsync(
-      () => AppHarness.create(server: server, backup: backup),
+      () => AppHarness.create(backup: backup),
     ))!;
     await tester.runAsync(() async {
       await seed?.call(h);
@@ -66,6 +97,65 @@ void main() {
     await tester.tap(find.text(text).last);
     await settle(tester);
   }
+
+  testWidgets('the app opens without an account and forgets the old one',
+      (tester) async {
+    final h = (await tester.runAsync(() => AppHarness.create()))!;
+    SharedPreferences.setMockInitialValues({
+      'api_token': 'tok',
+      'api_email': 'ana@salon.test',
+      'api_salon_id': 's1',
+      'currency_symbol': '€',
+    });
+    await tester.runAsync(h.refreshAll);
+    await openApp(tester, h);
+
+    expect(find.byType(HomeShell), findsOneWidget);
+    expect(find.byType(SplashScreen), findsNothing);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getKeys(), {'currency_symbol'});
+  });
+
+  testWidgets('the splash covers Inicio until it is drawn', (tester) async {
+    await tester.runAsync(SplashScreen.preload);
+    final h = (await tester.runAsync(AppHarness.create))!;
+    await tester.runAsync(h.refreshAll);
+    await tester.pumpWidget(h.app);
+    // Decoded beforehand: the mark is in the very first frame.
+    expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+
+    await tester.pump(const Duration(milliseconds: 1300));
+    await tester.pump();
+    expect(find.byType(HomeShell), findsOneWidget);
+    expect(find.byType(SplashScreen), findsOneWidget);
+
+    await settle(tester);
+    expect(find.byType(SplashScreen), findsNothing);
+  });
+
+  testWidgets('a new version is found and installed from Ajustes',
+      (tester) async {
+    final updater = _NewVersion();
+    final h = (await tester.runAsync(
+      () => AppHarness.create(updater: updater),
+    ))!;
+    await tester.runAsync(h.refreshAll);
+    await openApp(tester, h);
+    await tester.tap(find.byTooltip('Ajustes'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Buscar actualizaciones'), 200);
+    expect(find.text('Versión 1.2.0'), findsOneWidget);
+    expect(updater.checks, 0, reason: 'only connects when asked');
+
+    await tapText(tester, 'Buscar actualizaciones');
+    expect(find.text('Hay una versión nueva: 1.3.0'), findsOneWidget);
+    expect(find.text('Más cosas'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Descargar e instalar'));
+    await tapText(tester, 'Descargar e instalar');
+    expect(updater.installed, 5001);
+    expect(find.text('Abriendo el instalador…'), findsOneWidget);
+  });
 
   testWidgets('recording an income updates Inicio', (tester) async {
     final h = await start(tester);
@@ -139,33 +229,6 @@ void main() {
     expect(find.text('Pendientes (0)'), findsOneWidget);
     expect(h.appointments.history, hasLength(1));
     expect(h.movements.movements.single.amount, 800);
-  });
-
-  testWidgets('a session that expires on a client record returns to the login',
-      (tester) async {
-    final h = await start(tester, seed: (_) => addClient('Ana'));
-    await tapText(tester, 'Clientes');
-    await tapText(tester, 'Ana');
-    expect(find.byType(ClientDetailScreen), findsOneWidget);
-
-    h.session.expireSession();
-    await settle(tester);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ClientDetailScreen), findsNothing);
-    expect(find.byType(LoginScreen), findsOneWidget);
-  });
-
-  testWidgets('without connection the clients screen says so', (tester) async {
-    await start(
-      tester,
-      seed: (_) => addClient('Ana'),
-      server: (_) async => throw http.ClientException('offline'),
-    );
-    await tapText(tester, 'Clientes');
-
-    expect(find.text('Ana'), findsOneWidget);
-    expect(find.textContaining('Sin conexión con el salón'), findsOneWidget);
   });
 
   testWidgets('changing the currency repaints the tabs already open',

@@ -10,13 +10,13 @@ import 'package:gestion_salon/data/repositories/finance_repository.dart';
 import 'package:gestion_salon/data/repositories/movement_repository.dart';
 import 'package:gestion_salon/services/backup_service.dart';
 import 'package:gestion_salon/services/export_service.dart';
-import 'package:http/http.dart' as http;
+import 'package:gestion_salon/state/clients_controller.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support/harness.dart';
 
 /// Nothing the user recorded may be lost or silently changed: backups,
-/// migrations, deletions and reads from the salon.
+/// migrations and deletions.
 void main() {
   late Database db;
   final clients = ClientRepository();
@@ -30,6 +30,14 @@ void main() {
   Future<int> addClient(String name, {String? phone}) => clients.insert(
         Client(name: name, phone: phone, createdAt: DateTime(2026)),
       );
+  /// As version 1.1.0 stored the clients it read from the salon account.
+  Future<int> addSalonClient(String name, String remoteId) =>
+      db.insert('clients', {
+        'name': name,
+        'phone': '1',
+        'remote_id': remoteId,
+        'created_at': '2026-02-01 00:00:00',
+      });
   Future<int> addAppointment(int clientId) => appointments.insert(
         Appointment(
           clientId: clientId,
@@ -91,14 +99,7 @@ void main() {
 
     test('an old file does not duplicate a client edited after it', () async {
       final ana = await addClient('Ana', phone: '111');
-      final rita = await clients.insert(
-        Client(
-          name: 'Rita',
-          phone: '1',
-          remoteId: 'r7',
-          createdAt: DateTime(2026, 2),
-        ),
-      );
+      final rita = await addSalonClient('Rita', 'r7');
       final old = jsonDecode(await backup.buildBackup()) as Map;
       (old['tables'] as Map).remove('appointments');
       await addAppointment(ana);
@@ -121,15 +122,8 @@ void main() {
     });
 
     test('namesakes from the salon keep their own appointments', () async {
-      Future<int> addAna(String remoteId) => clients.insert(
-            Client(
-              name: 'Ana',
-              remoteId: remoteId,
-              createdAt: DateTime(2026),
-            ),
-          );
-      final first = await addAna('r1');
-      final second = await addAna('r2');
+      final first = await addSalonClient('Ana', 'r1');
+      final second = await addSalonClient('Ana', 'r2');
       final old = jsonDecode(await backup.buildBackup()) as Map;
       final tables = old['tables'] as Map..remove('appointments');
       // Another phone gave them other ids.
@@ -238,8 +232,6 @@ void main() {
 
       final client = (await clients.byId(ana))!;
       expect((client.name, client.phone), ('Ana', '555'));
-      expect(client.remoteId, isNull);
-      expect(client.pendingSync, isFalse);
       expect((await movements.query()).single.amount, 70);
       expect((await appointments.all()).single.clientName, 'Ana');
       final indexes = [
@@ -261,42 +253,32 @@ void main() {
     });
   }
 
-  group('clients from the salon', () {
-    Future<AppHarness> harness() => AppHarness.create(
-          server: (_) async => http.Response(
-            '{"clients":[{"id":7,"name":"Ana","phone":"555"},'
-            '{"name":"Sin id"}]}',
-            200,
-          ),
-        );
+  test('searching narrows the client list but not the pickers', () async {
+    await addClient('Ángela', phone: '555');
+    await addClient('Bea');
+    final controller = ClientsController();
+    await controller.refresh();
 
-    test('an edit on the phone survives the next read', () async {
-      final h = await harness();
-      await h.clients.refresh();
-      final ana = h.clients.all.single;
-      expect(ana.remoteId, '7');
+    controller.search('angela');
+    expect(controller.clients.single.name, 'Ángela');
+    expect(controller.all, hasLength(2));
 
-      await h.clients.update(
-        Client(
-          id: ana.id,
-          remoteId: ana.remoteId,
-          name: 'Ana',
-          phone: '999',
-          createdAt: ana.createdAt,
-        ),
-      );
-      await h.clients.refresh();
+    // Saving keeps what is typed in the search box.
+    await controller.save(Client(name: 'Caro', createdAt: DateTime(2026)));
+    expect(controller.clients.single.name, 'Ángela');
+    expect(controller.all, hasLength(3));
+  });
 
-      expect(h.clients.all.single.phone, '999');
-    });
+  test('a client that came from the salon stays as any other', () async {
+    final id = await addSalonClient('Ana', 'r1');
+    await clients.update(
+      Client(id: id, name: 'Anita', createdAt: DateTime(2026)),
+    );
+    expect((await clients.byId(id))!.name, 'Anita');
 
-    test('searching narrows the list but not the pickers', () async {
-      final h = await harness();
-      await h.clients.refresh();
-      await h.clients.search('zzz');
-      expect(h.clients.clients, isEmpty);
-      expect(h.clients.all, hasLength(1));
-    });
+    // Backups made with version 1.1.0 carry those columns.
+    await backup.restoreBackup(await backup.buildBackup());
+    expect((await db.query('clients')).single['remote_id'], 'r1');
   });
 
   group('catalogs', () {

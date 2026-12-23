@@ -1,79 +1,170 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_theme.dart';
 
-/// Branded splash screen shown right after the native (OS-level) splash
-/// hands off to the Flutter engine. Purely a branding beat: shows the app
-/// icon and an indeterminate loading indicator for a tasteful minimum
-/// duration, then calls [onDone]. It doesn't navigate by itself: replacing
-/// the route would remove the session gate that lives in it.
+/// Branded splash shown right after the native one. It starts exactly as the
+/// native splash ends (same color, same mark, same size and place), so the
+/// hand-off is not visible, and then the name and the bar come in.
+///
+/// Calls [onDone] when the animation ends. With the system animations turned
+/// off Flutter shortens it to an instant.
 class SplashScreen extends StatefulWidget {
   final VoidCallback onDone;
 
   const SplashScreen({super.key, required this.onDone});
 
+  static const ImageProvider _mark = AssetImage('assets/icon/splash_mark.png');
+
+  /// Decodes the mark, to be awaited before `runApp`. Images load in the
+  /// background: without this the first frame lacks it and it blinks.
+  static Future<void> preload() {
+    final done = Completer<void>();
+    final stream = _mark.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    void finish() {
+      if (!done.isCompleted) done.complete();
+      stream.removeListener(listener);
+    }
+
+    listener = ImageStreamListener(
+      (image, _) {
+        image.dispose();
+        finish();
+      },
+      onError: (_, _) => finish(),
+    );
+    stream.addListener(listener);
+    return done.future;
+  }
+
   @override
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
-  late final Timer _timer;
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  /// Same size as the native splash image: a 640 px canvas at 4x.
+  static const double _markSize = 160;
+
+  late final AnimationController _controller;
+  late final Animation<double> _entrance;
+  late final Animation<double> _progress;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 900), () => widget.onDone());
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) widget.onDone();
+      });
+    _entrance = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.05, 0.5, curve: Curves.easeOutCubic),
+    );
+    _progress = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.2, 0.95, curve: Curves.easeInOut),
+    );
+    _controller.forward();
   }
 
   @override
   void dispose() {
-    _timer.cancel();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: AppColors.accentDeep,
+        body: Stack(
+          fit: StackFit.expand,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(28),
-              child: Image.asset(
-                'assets/icon/app_icon.png',
-                width: 140,
-                height: 140,
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Gestión Salón',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.4,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 28),
-            SizedBox(
-              width: 180,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  minHeight: 8,
-                  color: AppColors.accentDeep,
-                  backgroundColor: AppColors.accent.withValues(alpha: 0.4),
+            FadeTransition(
+              opacity: _entrance,
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: AppColors.brandGradient,
+                  ),
                 ),
               ),
+            ),
+            // The equal halves keep the mark centered, where the native one is.
+            Column(
+              children: [
+                const Spacer(),
+                const Image(
+                  image: SplashScreen._mark,
+                  width: _markSize,
+                  height: _markSize,
+                ),
+                Expanded(
+                  child: FadeTransition(
+                    opacity: _entrance,
+                    child: SlideTransition(
+                      position: Tween(
+                        begin: const Offset(0, 0.06),
+                        end: Offset.zero,
+                      ).animate(_entrance),
+                      child: _Caption(progress: _progress),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _Caption extends StatelessWidget {
+  final Animation<double> progress;
+
+  const _Caption({required this.progress});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const SizedBox(height: 16),
+        const Text(
+          'Gestión Salón',
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(height: 24),
+        SizedBox(
+          width: 120,
+          child: AnimatedBuilder(
+            animation: progress,
+            builder: (_, _) => LinearProgressIndicator(
+              value: progress.value,
+              minHeight: 4,
+              borderRadius: BorderRadius.circular(4),
+              color: AppColors.goal,
+              backgroundColor: Colors.white.withValues(alpha: 0.2),
+              semanticsLabel: 'Cargando',
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
