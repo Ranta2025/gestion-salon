@@ -10,7 +10,7 @@ class AppDatabase {
   AppDatabase._();
 
   static const String _dbName = 'gestion_salon.db';
-  static const int _dbVersion = 5;
+  static const int _dbVersion = 6;
 
   /// The open is memoized as a future, not as its result: every controller
   /// loads at launch, so several callers ask for the database before the
@@ -135,16 +135,19 @@ class AppDatabase {
       if (!columns.any((c) => c['name'] == 'remote_id')) {
         await db.execute('ALTER TABLE clients ADD COLUMN remote_id TEXT');
       }
+      await db.execute('DROP INDEX IF EXISTS idx_movements_date');
+      await _createMovementIndexes(db);
+    }
+    if (oldVersion < 6) {
       // Marks clients edited on this phone, so a read from the salon does not
-      // overwrite them.
+      // overwrite them. Its own version: a database already on 5 needs it too.
+      final columns = await db.rawQuery('PRAGMA table_info(clients)');
       if (!columns.any((c) => c['name'] == 'pending_sync')) {
         await db.execute(
           'ALTER TABLE clients ADD COLUMN pending_sync '
           'INTEGER NOT NULL DEFAULT 0',
         );
       }
-      await db.execute('DROP INDEX IF EXISTS idx_movements_date');
-      await _createMovementIndexes(db);
     }
   }
 

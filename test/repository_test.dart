@@ -510,4 +510,20 @@ void main() {
       reason: 'un % escrito por la persona es un carácter, no un comodín de SQL',
     );
   });
+
+  test('upgrading a version-5 database adds pending_sync and keeps clients',
+      () async {
+    await clients.insert(Client(name: 'Ana', createdAt: DateTime(2026)));
+    await db.execute('ALTER TABLE clients DROP COLUMN pending_sync');
+
+    await AppDatabase.upgradeSchemaForTest(db, 5);
+    // What failed without the column.
+    await clients.upsertRemote([
+      Client(name: 'Bea', remoteId: 'r1', createdAt: DateTime(2026)),
+    ]);
+
+    final all = await clients.search('');
+    expect(all.map((c) => c.name), ['Ana', 'Bea']);
+    expect(all.every((c) => !c.pendingSync), isTrue);
+  });
 }
