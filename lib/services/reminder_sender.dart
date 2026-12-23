@@ -43,32 +43,47 @@ class ReminderSender {
       return false;
     }
     var retry = false;
+    final tried = <int>{};
+    var time = _now();
     try {
-      final due = [
-        for (final appointment in await _reminders.due(_now()))
-          if (cubanDigits(appointment.clientPhone) != null) appointment,
-      ];
+      var due = await _due(time, tried);
       if (due.isNotEmpty || keepAlive) {
         await _gateway.connect();
         await _preferences.setWarned(false);
-        for (final appointment in due) {
-          retry = !await _send(appointment) || retry;
-        }
-        // Time for the phones that could not read a message to say so.
-        await _wait(const Duration(seconds: 10));
+        do {
+          for (final appointment in due) {
+            tried.add(appointment.id!);
+            retry = !await _send(appointment) || retry;
+          }
+          // Time for the phones that could not read a message to say so.
+          await _wait(const Duration(seconds: 10));
+          // Meanwhile others may have become due, and their alarm does nothing
+          // while this is running.
+          time = _now();
+          due = await _due(time, tried);
+        } while (due.isNotEmpty);
       }
     } on WhatsAppException catch (e) {
-      retry = e.error == WhatsAppError.offline;
+      retry = e.error == WhatsAppError.offline ||
+          e.error == WhatsAppError.unexpected;
       if (!retry && !await _preferences.warned()) {
         await _warn(e.error);
         await _preferences.setWarned(true);
       }
     } finally {
       await _gateway.disconnect();
-      await _gateway.scheduleNext(await _reminders.nextTime(_now()));
+      // Counted from the last look, so nothing falls between the two.
+      await _gateway.scheduleNext(await _reminders.nextTime(time));
     }
     return retry;
   }
+
+  Future<List<Appointment>> _due(DateTime time, Set<int> tried) async => [
+        for (final appointment in await _reminders.due(time))
+          if (cubanDigits(appointment.clientPhone) != null &&
+              !tried.contains(appointment.id))
+            appointment,
+      ];
 
   /// Returns false if it has to be tried again. Throws when the problem is the
   /// account or the connection, which affects every other message too.

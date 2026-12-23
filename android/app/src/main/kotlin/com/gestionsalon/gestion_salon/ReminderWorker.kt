@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.core.app.NotificationCompat
 import androidx.work.ForegroundInfo
@@ -40,6 +41,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) :
                 try {
                     start(completer)
                 } catch (e: Exception) {
+                    Log.e("WhatsApp", "The reminders could not start", e)
                     release()
                     completer.set(Result.retry())
                 }

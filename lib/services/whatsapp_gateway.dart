@@ -7,7 +7,10 @@ enum WhatsAppError {
   noWhatsapp,
   banned,
   outdated,
-  rejected;
+  rejected,
+
+  /// Anything else, like a failure of the storage of the phone.
+  unexpected;
 
   static WhatsAppError fromCode(String? code) => switch (code) {
         'not_linked' => notLinked,
@@ -15,7 +18,8 @@ enum WhatsAppError {
         'banned' => banned,
         'outdated' => outdated,
         'offline' => offline,
-        _ => rejected,
+        'rejected' => rejected,
+        _ => unexpected,
       };
 }
 

@@ -106,9 +106,12 @@ class WhatsAppController extends ChangeNotifier {
       code = await _gateway.requestCode('$countryCode$digits');
       notifyListeners();
       await _gateway.waitLinked();
-      // Reminders whose time passed before linking are not sent now. First,
-      // because with the number written they can go out at any moment.
-      await _repository.skipOverdue(DateTime.now());
+      // Reminders whose time passed before the first link are not sent now;
+      // the ones waiting since WhatsApp dropped the account are. Before writing
+      // the number, because from then on they can go out at any moment.
+      if (await _preferences.phone() == null) {
+        await _repository.skipOverdue(DateTime.now());
+      }
       await _preferences.setPhone(digits);
     } on WhatsAppException catch (e) {
       if (!_cancelled) error = _linkError(e.error);

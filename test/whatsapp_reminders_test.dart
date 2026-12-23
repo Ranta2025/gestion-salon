@@ -39,7 +39,7 @@ void main() {
   Future<bool> run({bool keepAlive = false}) => ReminderSender(
     gateway: gateway,
     warn: (error) async => warnings.add(error),
-    wait: (_) async {},
+    wait: (time) async => now = now.add(time),
     now: () => now,
   ).run(keepAlive: keepAlive);
 
@@ -250,6 +250,22 @@ void main() {
       expect(warnings.last, WhatsAppError.banned);
     });
 
+    test('one that becomes due while sending goes out too', () async {
+      await appointment(DateTime(2027, 1, 15, 9));
+      await appointment(DateTime(2027, 1, 15, 9, 0, 5), phone: '53333333');
+      expect(await run(), isFalse);
+      expect(gateway.sent.map((m) => m.phone), ['5352222222', '5353333333']);
+      expect(gateway.connections, 1);
+      expect(gateway.alarms.last, isNull);
+    });
+
+    test('a failure of the phone is retried and blames nobody', () async {
+      await appointment(DateTime(2027, 1, 15, 9));
+      gateway.connectError = WhatsAppError.fromCode('disk I/O error');
+      expect(await run(), isTrue);
+      expect(warnings, isEmpty);
+    });
+
     test('never linked: it does not even connect', () async {
       SharedPreferences.setMockInitialValues({});
       await appointment(DateTime(2027, 1, 15, 9));
@@ -339,6 +355,25 @@ void main() {
       expect(await controller.unlink(), isTrue);
       expect(controller.dropped, isFalse);
       expect(gateway.alarms.last, isNull);
+    });
+
+    test('linking again sends what waited while it was dropped', () async {
+      gateway.account = null;
+      final id = await appointment(
+        DateTime.now().add(const Duration(hours: 20)),
+      );
+      final controller = WhatsAppController(gateway);
+      await controller.refresh();
+      expect(controller.dropped, isTrue);
+      expect(gateway.sendNowCalls, 0);
+
+      gateway.typed.complete();
+      await controller.link('51111111');
+      expect(gateway.sendNowCalls, 1);
+      expect(
+        controller.stateOf((await appointments.byId(id))!),
+        ReminderState.queued,
+      );
     });
 
     test('cancelling is not an error; a refusal is explained', () async {

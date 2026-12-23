@@ -305,6 +305,7 @@ func (c *Client) Unlink() error {
 			}
 		}
 	}
+	c.forgetSent()
 	return c.load(context.Background(), nil)
 }
 
@@ -338,6 +339,7 @@ func (c *Client) reload(old *whatsmeow.Client) {
 	defer c.mu.Unlock()
 	if c.wa == old {
 		old.Disconnect()
+		c.forgetSent()
 		_ = c.load(context.Background(), nil)
 	}
 }
@@ -352,6 +354,9 @@ func signal(ready chan error, err error) {
 	default:
 	}
 }
+
+// forgetSent deletes the texts kept for the account that is gone.
+func (c *Client) forgetSent() { _, _ = c.db.Exec(`DELETE FROM salon_sent`) }
 
 func (c *Client) sentMessage(_, _ types.JID, id types.MessageID) *waE2E.Message {
 	var text string

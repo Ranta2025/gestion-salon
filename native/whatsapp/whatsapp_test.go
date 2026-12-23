@@ -53,6 +53,17 @@ func TestSentTextsAnswerRetries(t *testing.T) {
 	}
 }
 
+func TestALostAccountLeavesNoTexts(t *testing.T) {
+	c := open(t)
+	if _, err := c.db.Exec(`INSERT INTO salon_sent VALUES('A', 'Hola', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	c.reload(c.wa)
+	if c.sentMessage(types.EmptyJID, types.EmptyJID, "A") != nil {
+		t.Fatal("the text is still there")
+	}
+}
+
 func TestTheFirstOutcomeOfAConnectionWins(t *testing.T) {
 	c := open(t)
 	for event, want := range map[any]string{
