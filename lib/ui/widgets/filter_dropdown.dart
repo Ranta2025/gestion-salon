@@ -33,7 +33,7 @@ class FilterDropdown<T> extends StatelessWidget {
           value: options.containsKey(value) ? value : null,
           underline: const SizedBox.shrink(),
           isDense: true,
-          style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
+          style: Theme.of(context).textTheme.bodyMedium,
           selectedItemBuilder: (_) => [
             Text(hint),
             for (final label in options.values) Text(label),
