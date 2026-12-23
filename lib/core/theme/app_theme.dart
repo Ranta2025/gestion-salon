@@ -81,6 +81,8 @@ class AppTheme {
         );
     return base.copyWith(
       scaffoldBackgroundColor: AppColors.background,
+      // Background of the dropdown menus.
+      canvasColor: AppColors.card,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.accent,
         primary: AppColors.accentDeep,
