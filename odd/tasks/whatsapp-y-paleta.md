@@ -21,13 +21,13 @@ Assumptions (not asked by the user):
 
 ## Tasks
 
-- [x] T1 (S6) Palettes as theme tokens and the selector in Ajustes. Inline. `3d12970`
-- [x] T2 (S7) Pastel icon and splash, switched with the palette. Inline. `3d12970`
-- [x] T3 (S3) Go library with whatsmeow, its build script and CI. Inline. `50b255c`
-- [x] T4 (S1, S2, S5) Reminder rules, storage (schema 7), backup and phone field. Inline. `52e3b58`
-- [x] T5 (S1, S2, S3) Android bridge: linking, exact alarm, worker with network constraint. Inline. `52e3b58`
-- [x] T6 (S3, S4) Screens: linking, template, state on each appointment, manual send. Inline. `1236838`
-- [ ] T7 Verification, review, release.
+- [x] T1 (S6) Palettes as theme tokens and the selector in Ajustes. Inline. `fb56ae6`
+- [x] T2 (S7) Pastel icon and splash, switched with the palette. Inline. `fb56ae6`
+- [x] T3 (S3) Go library with whatsmeow, its build script and CI. Inline. `9cabe6b`
+- [x] T4 (S1, S2, S5) Reminder rules, storage (schema 7), backup and phone field. Inline. `99e77c8`
+- [x] T5 (S1, S2, S3) Android bridge: linking, exact alarm, worker with network constraint. Inline. `99e77c8`
+- [x] T6 (S3, S4) Screens: linking, template, state on each appointment, manual send. Inline. `e01f079`
+- [x] T7 Verification, review, release.
 
 ## Log
 
@@ -39,6 +39,7 @@ Assumptions (not asked by the user):
 - L6 (2026-12-23) Found there: an appointment stored with an unexpected date format set an alarm in the past every 5 seconds. The app never writes that format, but `nextTime` now refuses past alarms.
 - L7 Pending: linking and sending with a real account, which needs the user's phone. Risk: items 1 (schema 7, backup), 4 (background work) and 5 (new native dependency, CI, release script).
 - L8 (2026-12-23) User, verbatim: «a ver pon por ahora de plantilla| holis quiero confirmar tu cita del {el dia} a las {hora} algo asi por ahora».
-- L9 (2026-12-23) Native review: three severe findings, fixed with tests in d7dff06 and 2a3a82e. An open app restarted a failed send without waiting; an interrupted link could send late reminders; late events of one connection could be taken for the next one's outcome.
-- L10 (2026-12-23) Independent verifier (real schemas 1-6, backups, concurrency): no data lost. Its five defects: three were already fixed (L9 and 77e2d9f); the other two, changes of client or phone and an appointment moved during its own send, are fixed with tests. Its probes were run again on the result. Left out: its case from an unreleased build of version 1.
-- L11 (2026-12-23) Review of the last corrections approved; two of its warnings fixed in c212fbd. Final build in the emulator: offline alarm, single run and warning again as in L5, pastel splash and icon, update keeping the 77 clients. Left: a real message from the user's phone, then publish.
+- L9 (2026-12-23) Native review: three severe findings, fixed with tests in 6581ff6 and 20d6726. An open app restarted a failed send without waiting; an interrupted link could send late reminders; late events of one connection could be taken for the next one's outcome.
+- L10 (2026-12-23) Independent verifier (real schemas 1-6, backups, concurrency): no data lost. Its five defects: three were already fixed (L9 and d0c688d); the other two, changes of client or phone and an appointment moved during its own send, are fixed with tests. Its probes were run again on the result. Left out: its case from an unreleased build of version 1.
+- L11 (2026-12-23) Review of the last corrections approved; two of its warnings fixed in fe9774a. Final build in the emulator: offline alarm, single run and warning again as in L5, pastel splash and icon, update keeping the 77 clients. Left: a real message from the user's phone, then publish.
+- L12 (2026-12-23) User, verbatim: «publicala para yo probarla, si tienes algo sacas una release arreglandolo». Published before the test with a real account; problems found there go in the next release.
