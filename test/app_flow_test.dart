@@ -274,6 +274,8 @@ void main() {
     await tester.pumpAndSettle();
     await tapText(tester, 'Restaurar un respaldo');
     await tapText(tester, 'Elegir archivo');
+    // The restore, and then every screen that reloads because of it.
+    await settle(tester);
     await settle(tester);
 
     expect(find.textContaining('Datos restaurados'), findsOneWidget);

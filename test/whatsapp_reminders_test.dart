@@ -555,6 +555,15 @@ void main() {
       expect(gateway.sent, hasLength(1));
     });
 
+    test('restoring does not send what was already late', () async {
+      now = DateTime.now();
+      final id = await appointment(now.add(const Duration(hours: 40)));
+      final backup = await BackupService().buildBackup();
+      await BackupService().restoreBackup(backup);
+      expect((await reminders.current())[id]!.status, ReminderStatus.skipped);
+      expect(await reminders.due(now), isEmpty);
+    });
+
     test('an older backup does not inherit reminders of others', () async {
       now = DateTime(2031, 1, 13, 9);
       await appointment(DateTime(2031, 1, 15, 9));

@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../data/db/app_database.dart';
 import '../data/models/models.dart';
+import '../data/repositories/reminder_repository.dart';
 
 /// Local-only backup: the whole database serialized to one JSON file.
 /// Export shares the file through the OS; import reads a file the user
@@ -201,6 +202,8 @@ class BackupService {
 
       if (keepsAppointments) await _relinkAppointments(txn, previousClients);
     });
+    // Right away, before anything else can send the ones already late.
+    await ReminderRepository().skipOverdue(DateTime.now());
   }
 
   /// A file without appointments leaves the current ones in place, but the
