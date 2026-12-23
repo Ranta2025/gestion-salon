@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../data/models/models.dart';
 import '../../../state/dashboard_controller.dart';
+import '../../widgets/dialogs.dart';
 
 /// Bottom sheet: shows today's summary and confirms the cash close.
 Future<void> showCashCloseSheet(BuildContext context) async {
@@ -11,92 +13,127 @@ Future<void> showCashCloseSheet(BuildContext context) async {
   final totals = await controller.totalsForToday();
   if (!context.mounted) return;
 
-  await showModalBottomSheet<void>(
+  final close = await showModalBottomSheet<CashClose>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    builder: (_) => _CashCloseSheet(
+      totals: totals,
+      previousNote: controller.todayClose?.note,
+      updating: controller.todayClosed,
     ),
-    builder: (sheetContext) {
-      final noteCtrl = TextEditingController();
-      var busy = false;
-
-      return StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            20 + MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Cierre de caja · Hoy',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 16),
-              _SummaryRow(
-                label: 'Ingresos',
-                value: totals.income,
-                color: AppColors.incomeDeep,
-              ),
-              _SummaryRow(
-                label: 'Gastos',
-                value: totals.expense,
-                color: AppColors.expenseDeep,
-              ),
-              const Divider(height: 24),
-              _SummaryRow(
-                label: 'Balance neto',
-                value: totals.net,
-                color: totals.net >= 0
-                    ? AppColors.incomeDeep
-                    : AppColors.expenseDeep,
-                emphasized: true,
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: noteCtrl,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  hintText: 'Nota del cierre (opcional)',
-                ),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                icon: const Icon(Icons.lock_outline),
-                label: Text(busy ? 'Cerrando…' : 'Confirmar cierre'),
-                onPressed: busy
-                    ? null
-                    : () async {
-                        setSheetState(() => busy = true);
-                        final note = noteCtrl.text.trim();
-                        final close = await controller.closeToday(
-                          note: note.isEmpty ? null : note,
-                        );
-                        if (!sheetContext.mounted) return;
-                        Navigator.pop(sheetContext);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            behavior: SnackBarBehavior.floating,
-                            content: Text(
-                              'Caja cerrada: ${Formatters.money(close.net)} netos',
-                            ),
-                          ),
-                        );
-                      },
-              ),
-            ],
-          ),
-        ),
-      );
-    },
   );
+  if (close != null && context.mounted) {
+    showMessage(context, 'Caja cerrada: ${Formatters.money(close.net)} netos');
+  }
+}
+
+class _CashCloseSheet extends StatefulWidget {
+  final Totals totals;
+
+  /// Closing again replaces the stored close, so its note starts filled in.
+  final String? previousNote;
+  final bool updating;
+
+  const _CashCloseSheet({
+    required this.totals,
+    required this.previousNote,
+    required this.updating,
+  });
+
+  @override
+  State<_CashCloseSheet> createState() => _CashCloseSheetState();
+}
+
+class _CashCloseSheetState extends State<_CashCloseSheet> {
+  late final _note = TextEditingController(text: widget.previousNote);
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _close() async {
+    setState(() => _busy = true);
+    final note = _note.text.trim();
+    try {
+      final close = await context
+          .read<DashboardController>()
+          .closeToday(note: note.isEmpty ? null : note);
+      if (mounted) Navigator.pop(context, close);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showMessage(context, 'No se pudo cerrar la caja. Intentá de nuevo.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final totals = widget.totals;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Cierre de caja · Hoy',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 16),
+            _SummaryRow(
+              label: 'Ingresos',
+              value: totals.income,
+              color: AppColors.incomeDeep,
+            ),
+            _SummaryRow(
+              label: 'Gastos',
+              value: totals.expense,
+              color: AppColors.expenseDeep,
+            ),
+            const Divider(height: 24),
+            _SummaryRow(
+              label: 'Balance neto',
+              value: totals.net,
+              color: totals.net >= 0
+                  ? AppColors.incomeDeep
+                  : AppColors.expenseDeep,
+              emphasized: true,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _note,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Nota del cierre (opcional)',
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              icon: const Icon(Icons.lock_outline),
+              label: Text(
+                _busy
+                    ? 'Cerrando…'
+                    : widget.updating
+                        ? 'Actualizar cierre'
+                        : 'Confirmar cierre',
+              ),
+              onPressed: _busy ? null : _close,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SummaryRow extends StatelessWidget {
@@ -117,19 +154,20 @@ class _SummaryRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: emphasized ? 16 : 14,
-              fontWeight: emphasized ? FontWeight.w700 : FontWeight.w500,
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: emphasized ? 16 : 14,
+                fontWeight: emphasized ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
           ),
           Text(
             Formatters.money(value),
             style: TextStyle(
-              fontSize: emphasized ? 18 : 14,
+              fontSize: emphasized ? 20 : 15,
               fontWeight: FontWeight.w800,
               color: color,
             ),

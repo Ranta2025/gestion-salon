@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/formatters.dart';
+import '../../../core/utils/date_helpers.dart';
+import '../../../data/models/models.dart';
+import '../../../state/appointments_controller.dart';
 import '../../../state/dashboard_controller.dart';
+import '../../widgets/client_avatar.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/expense_category_pie.dart';
 import '../../widgets/goal_progress.dart';
@@ -11,27 +14,40 @@ import '../../widgets/income_expense_pie.dart';
 import '../../widgets/ios_card.dart';
 import '../../widgets/movement_tile.dart';
 import '../../widgets/section_title.dart';
+import '../../widgets/segmented_choice.dart';
+import '../../widgets/totals_row.dart';
 import '../../widgets/trend_chart.dart';
-import '../cash_close/cash_close_sheet.dart';
 import '../cash_close/cash_close_history_screen.dart';
+import '../cash_close/cash_close_sheet.dart';
+import '../home_shell.dart';
 import '../movements/movement_form_screen.dart';
-import '../settings/goal_sheet.dart';
+import '../settings/goal_dialog.dart';
 
+/// What the owner checks and does every day goes first; the charts that are
+/// read once in a while go last.
 class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
+  final ValueChanged<HomeTab> onOpenTab;
+
+  const DashboardScreen({super.key, required this.onOpenTab});
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<DashboardController>();
+    final next = context.watch<AppointmentsController>().upcoming.firstOrNull;
 
     return RefreshIndicator(
       onRefresh: controller.refresh,
-      color: AppColors.accentDeep,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         children: [
-          _PeriodSelector(controller: controller),
+          SegmentedChoice(
+            options: {
+              for (final period in DashPeriod.values) period: period.label,
+            },
+            selected: controller.period,
+            onChanged: controller.setPeriod,
+          ),
           const SizedBox(height: 16),
           IosCard(
             child: Column(
@@ -39,78 +55,51 @@ class DashboardScreen extends StatelessWidget {
                 IncomeExpensePie(
                   income: controller.totals.income,
                   expense: controller.totals.expense,
+                  size: 190,
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _TotalChip(
-                      label: 'Ingresos',
-                      value: controller.totals.income,
-                      color: AppColors.income,
-                      textColor: AppColors.incomeDeep,
-                    ),
-                    _TotalChip(
-                      label: 'Gastos',
-                      value: controller.totals.expense,
-                      color: AppColors.expense,
-                      textColor: AppColors.expenseDeep,
-                    ),
-                  ],
-                ),
+                const SizedBox(height: 16),
+                TotalsRow(totals: controller.totals),
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          if (next != null) ...[
+            const SizedBox(height: 12),
+            _NextAppointment(
+              appointment: next,
+              onTap: () => onOpenTab(HomeTab.appointments),
+            ),
+          ],
+          const SizedBox(height: 12),
+          _CashCloseCard(close: controller.todayClose),
+          const SizedBox(height: 12),
           IosCard(
             child: GoalProgress(
               current: controller.monthIncome,
               goal: controller.goal?.amount,
-              onSetGoal: () => showGoalSheet(context),
+              onSetGoal: () => editMonthlyGoal(context),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           IosCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionTitle('Tendencia mensual'),
-                const SizedBox(height: 12),
-                TrendChart(points: controller.trend),
-                const SizedBox(height: 8),
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _LegendDot(color: AppColors.incomeDeep, label: 'Ingresos'),
-                    SizedBox(width: 16),
-                    _LegendDot(color: AppColors.expenseDeep, label: 'Gastos'),
-                  ],
+                SectionTitle(
+                  'Últimos movimientos',
+                  trailing: controller.lastMovements.isEmpty
+                      ? null
+                      : TextButton(
+                          onPressed: () => onOpenTab(HomeTab.movements),
+                          child: const Text('Ver todos'),
+                        ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          IosCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionTitle('Gastos por categoría'),
-                const SizedBox(height: 12),
-                ExpenseCategoryPie(slices: controller.expenseSlices),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          IosCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionTitle('Últimos movimientos'),
                 if (controller.lastMovements.isEmpty)
-                  const EmptyState(
-                    icon: Icons.receipt_long_outlined,
-                    message:
-                        'Todavía no hay movimientos.\nTocá "+" para registrar el primero.',
+                  const Center(
+                    child: EmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      message: 'Todavía no hay movimientos.\n'
+                          'Tocá "+" para registrar el primero.',
+                    ),
                   )
                 else
                   for (final movement in controller.lastMovements)
@@ -118,8 +107,7 @@ class DashboardScreen extends StatelessWidget {
                       movement: movement,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) =>
-                              MovementFormScreen(editing: movement),
+                          builder: (_) => MovementFormScreen(editing: movement),
                           fullscreenDialog: true,
                         ),
                       ),
@@ -127,52 +115,26 @@ class DashboardScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           IosCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
-                    backgroundColor: AppColors.goal.withValues(alpha: 0.2),
-                    child: Icon(
-                      controller.todayClosed
-                          ? Icons.lock
-                          : Icons.lock_open_outlined,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  title: Text(
-                    controller.todayClosed
-                        ? 'Caja de hoy cerrada'
-                        : 'Cierre de caja',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    controller.todayClosed
-                        ? 'Podés volver a cerrarla para actualizarla'
-                        : 'Resumí y cerrá el día de hoy',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  trailing: TextButton(
-                    onPressed: () => showCashCloseSheet(context),
-                    child: const Text('Cerrar'),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const CashCloseHistoryScreen(),
-                      ),
-                    ),
-                    child: const Text('Ver historial'),
-                  ),
+                const SectionTitle('Tendencia mensual'),
+                const SizedBox(height: 12),
+                TrendChart(points: controller.trend),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          IosCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionTitle('Gastos por categoría'),
+                const SizedBox(height: 12),
+                Center(
+                  child: ExpenseCategoryPie(slices: controller.expenseSlices),
                 ),
               ],
             ),
@@ -183,70 +145,61 @@ class DashboardScreen extends StatelessWidget {
   }
 }
 
-class _PeriodSelector extends StatelessWidget {
-  final DashboardController controller;
+class _NextAppointment extends StatelessWidget {
+  final Appointment appointment;
+  final VoidCallback onTap;
 
-  const _PeriodSelector({required this.controller});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (final period in DashPeriod.values)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: ChoiceChip(
-                label: Center(child: Text(period.label)),
-                selected: controller.period == period,
-                onSelected: (_) => controller.setPeriod(period),
-                showCheckmark: false,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _TotalChip extends StatelessWidget {
-  final String label;
-  final double value;
-  final Color color;
-  final Color textColor;
-
-  const _TotalChip({
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.textColor,
-  });
+  const _NextAppointment({required this.appointment, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
+    final name = appointment.clientName ?? 'Cliente eliminado';
+    return IosCard(
+      onTap: onTap,
+      child: Row(
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: textColor,
+          ClientAvatar(name: name),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Próxima cita',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ],
             ),
           ),
-          Text(
-            Formatters.money(value),
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: textColor,
-            ),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                DateHelpers.humanTime(appointment.dateTime),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.accentDeep,
+                ),
+              ),
+              Text(
+                DateHelpers.relativeDay(appointment.dateTime),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -254,30 +207,60 @@ class _TotalChip extends StatelessWidget {
   }
 }
 
-class _LegendDot extends StatelessWidget {
-  final Color color;
-  final String label;
+class _CashCloseCard extends StatelessWidget {
+  final CashClose? close;
 
-  const _LegendDot({required this.color, required this.label});
+  const _CashCloseCard({required this.close});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            color: AppColors.textSecondary,
+    final close = this.close;
+    return IosCard(
+      onTap: () => showCashCloseSheet(context),
+      padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: AppColors.goal.withValues(alpha: 0.2),
+            child: Icon(
+              close == null ? Icons.lock_open_outlined : Icons.lock_outline,
+              color: AppColors.goalDeep,
+              size: 20,
+            ),
           ),
-        ),
-      ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  close == null ? 'Cerrar la caja de hoy' : 'Caja cerrada',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  close == null
+                      ? 'Todavía está abierta'
+                      : 'A las ${DateHelpers.humanTime(close.closedAt)} · '
+                          'tocá para actualizar',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Historial de cierres',
+            icon: const Icon(Icons.history, color: AppColors.textSecondary),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const CashCloseHistoryScreen(),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
