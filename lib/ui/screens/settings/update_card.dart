@@ -92,6 +92,14 @@ class _UpdateCardState extends State<UpdateCard> {
               label: Text(label),
               onPressed: busy ? null : controller.install,
             ),
+          // A download that fails may have been replaced by a newer release.
+          if (available != null && message != null && !busy) ...[
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: controller.check,
+              child: const Text('Buscar de nuevo'),
+            ),
+          ],
         ],
       ),
     );

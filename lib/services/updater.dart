@@ -297,16 +297,17 @@ class _DigestSink implements Sink<Digest> {
   void close() {}
 }
 
-/// Removes APKs of earlier updates sitting next to [keep].
+/// Removes earlier updates, finished or not, sitting next to [keep].
 Future<void> _deleteOtherApks(File keep) async {
-  final name = RegExp(r'^gestion-salon-.*\.apk$');
+  final name = RegExp(r'^gestion-salon-.*\.apk(\.part)?$');
   final keepName = keep.uri.pathSegments.last;
   try {
     if (!await keep.parent.exists()) return;
     await for (final entry in keep.parent.list(followLinks: false)) {
       if (entry is! File) continue;
       final file = entry.uri.pathSegments.last;
-      if (file == keepName || !name.hasMatch(file)) continue;
+      if (file == keepName || file == '$keepName.part') continue;
+      if (!name.hasMatch(file)) continue;
       await entry.delete();
     }
   } on FileSystemException {

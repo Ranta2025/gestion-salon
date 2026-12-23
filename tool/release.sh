@@ -22,9 +22,11 @@ name=${BASH_REMATCH[1]}
 code=${BASH_REMATCH[2]}
 # 1.0.0 and 1.1.0 were split by processor, which adds up to 4000 to the code.
 (( code >= 5000 )) || fail "versionCode must be 5000 or more."
-if gh release view "v$name" --repo "$repo" >/dev/null 2>&1; then
+# A draft is what a run that was cut short leaves behind: it is reused.
+draft=$(gh release view "v$name" --repo "$repo" --json isDraft --jq .isDraft \
+  2>/dev/null || true)
+[[ "$draft" != false ]] ||
   fail "Release v$name already exists; bump the version first."
-fi
 gh api "repos/$repo/commits/$commit" --silent 2>/dev/null ||
   fail "Commit $commit is not on GitHub yet: push first."
 prev_url=$(gh api "repos/$repo/releases/latest" \
@@ -66,9 +68,13 @@ print(json.dumps({
 PY
 
 # A draft is never "latest": the app keeps seeing the previous version until
-# both files are online. If the slow upload of the APK fails, repeat from there.
-gh release create "v$name" --repo "$repo" --target "$commit" --draft \
-  --title "Gestión Salón $name" --notes "$notes"
+# both files are online. If an upload fails, run this script again.
+if [[ -z "$draft" ]]; then
+  gh release create "v$name" --repo "$repo" --target "$commit" --draft \
+    --title "Gestión Salón $name" --notes "$notes"
+else
+  gh release edit "v$name" --repo "$repo" --target "$commit" --notes "$notes"
+fi
 gh release upload "v$name" build/release/gestion-salon.apk --repo "$repo" --clobber
 gh release upload "v$name" build/release/update.json --repo "$repo" --clobber
 gh release edit "v$name" --repo "$repo" --draft=false --latest

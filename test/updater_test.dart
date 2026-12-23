@@ -496,12 +496,13 @@ void main() {
     test('removes older downloaded APKs and nothing else', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       HttpOverrides.global = null;
-      final cache = await Directory.systemTemp.createTemp('impostor_cache');
+      final cache = await Directory.systemTemp.createTemp('salon_cache');
       addTearDown(() => cache.delete(recursive: true));
       final updates = Directory('${cache.path}/updates')..createSync();
       final body = utf8.encode('new apk');
       File('${updates.path}/gestion-salon-1.apk').writeAsStringSync('old');
       File('${updates.path}/gestion-salon-2.apk').writeAsStringSync('old');
+      File('${updates.path}/gestion-salon-2.apk.part').writeAsStringSync('x');
       File('${updates.path}/gestion-salon-3.apk').writeAsBytesSync(body);
       File('${updates.path}/otra.apk').writeAsStringSync('keep');
       File('${updates.path}/gestion-salon-3.apk.part').writeAsStringSync('x');
