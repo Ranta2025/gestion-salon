@@ -68,15 +68,17 @@ func Open(path string) (*Client, error) {
 		return nil, err
 	}
 	c := &Client{db: db, device: container}
-	if err := c.load(ctx); err != nil {
+	if err := c.load(ctx, nil); err != nil {
 		db.Close()
 		return nil, err
 	}
 	return c, nil
 }
 
-// load prepares a client for the stored device, or for a new one.
-func (c *Client) load(ctx context.Context) error {
+// load prepares a client for the stored device, or for a new one. The first
+// outcome of its connection goes to ready. Every attempt gets a client of its
+// own, so late events of the previous one cannot be taken for its outcome.
+func (c *Client) load(ctx context.Context, ready chan error) error {
 	// The name shown under "Linked devices" on the phone.
 	store.DeviceProps.Os = proto.String("Gestión Salón")
 	store.DeviceProps.PlatformType = waCompanionReg.DeviceProps_CHROME.Enum()
@@ -90,8 +92,8 @@ func (c *Client) load(ctx context.Context) error {
 	// Past chats are neither needed nor worth the mobile data.
 	wa.ManualHistorySyncDownload = true
 	wa.GetMessageForRetry = c.sentMessage
-	wa.AddEventHandler(func(event any) { c.handle(wa, event) })
-	c.wa = wa
+	wa.AddEventHandler(func(event any) { c.handle(wa, ready, event) })
+	c.wa, c.ready = wa, ready
 	return nil
 }
 
@@ -122,11 +124,13 @@ func (c *Client) RequestCode(phone string) (string, error) {
 		return "", errors.New(ErrRejected)
 	}
 	c.wa.Disconnect()
+	if err := c.load(context.Background(), make(chan error, 1)); err != nil {
+		return "", err
+	}
 	qr, err := c.wa.GetQRChannel(context.Background())
 	if err != nil {
 		return "", errors.New(ErrRejected)
 	}
-	c.ready = make(chan error, 1)
 	if err := c.wa.Connect(); err != nil {
 		return "", errors.New(ErrOffline)
 	}
@@ -212,7 +216,9 @@ func (c *Client) connect() error {
 		return nil
 	}
 	c.wa.Disconnect()
-	c.ready = make(chan error, 1)
+	if err := c.load(context.Background(), make(chan error, 1)); err != nil {
+		return err
+	}
 	if err := c.wa.Connect(); err != nil {
 		return errors.New(ErrOffline)
 	}
@@ -299,30 +305,30 @@ func (c *Client) Unlink() error {
 			}
 		}
 	}
-	return c.load(context.Background())
+	return c.load(context.Background(), nil)
 }
 
-func (c *Client) handle(wa *whatsmeow.Client, event any) {
+func (c *Client) handle(wa *whatsmeow.Client, ready chan error, event any) {
 	switch e := event.(type) {
 	case *events.Connected:
-		c.finish(nil)
+		signal(ready, nil)
 	case *events.LoggedOut:
 		// The library already deleted the session: get ready for a new one.
-		c.finish(errors.New(ErrNotLinked))
+		signal(ready, errors.New(ErrNotLinked))
 		go c.reload(wa)
 	case *events.TemporaryBan:
-		c.finish(errors.New(ErrBanned))
+		signal(ready, errors.New(ErrBanned))
 	case *events.ClientOutdated:
-		c.finish(errors.New(ErrOutdated))
+		signal(ready, errors.New(ErrOutdated))
 	case *events.ConnectFailure:
 		if e.Reason == events.ConnectFailureInternalServerError ||
 			e.Reason == events.ConnectFailureServiceUnavailable {
-			c.finish(errors.New(ErrOffline))
+			signal(ready, errors.New(ErrOffline))
 		} else {
-			c.finish(errors.New(ErrRejected))
+			signal(ready, errors.New(ErrRejected))
 		}
 	case *events.PairError:
-		c.finish(errors.New(ErrRejected))
+		signal(ready, errors.New(ErrRejected))
 	}
 }
 
@@ -332,11 +338,9 @@ func (c *Client) reload(old *whatsmeow.Client) {
 	defer c.mu.Unlock()
 	if c.wa == old {
 		old.Disconnect()
-		_ = c.load(context.Background())
+		_ = c.load(context.Background(), nil)
 	}
 }
-
-func (c *Client) finish(err error) { signal(c.ready, err) }
 
 // signal keeps the first outcome: the ones after it are its consequences.
 func signal(ready chan error, err error) {

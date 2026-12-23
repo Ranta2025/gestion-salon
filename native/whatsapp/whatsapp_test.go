@@ -1,6 +1,7 @@
 package whatsapp
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -61,11 +62,31 @@ func TestTheFirstOutcomeOfAConnectionWins(t *testing.T) {
 		&events.ConnectFailure{Reason: events.ConnectFailureBadUserAgent}:       ErrRejected,
 	} {
 		c.ready = make(chan error, 1)
-		c.handle(c.wa, event)
-		c.handle(c.wa, &events.Connected{})
+		c.handle(c.wa, c.ready, event)
+		c.handle(c.wa, c.ready, &events.Connected{})
 		if err := <-c.ready; err == nil || err.Error() != want {
 			t.Errorf("%T: got %v, want %s", event, err, want)
 		}
+	}
+}
+
+func TestLateEventsStayInTheirOwnAttempt(t *testing.T) {
+	c := open(t)
+	attempt := func() (*whatsmeow.Client, chan error) {
+		if err := c.load(context.Background(), make(chan error, 1)); err != nil {
+			t.Fatal(err)
+		}
+		return c.wa, c.ready
+	}
+	old, first := attempt()
+	current, second := attempt()
+	old.DangerousInternals().DispatchEvent(&events.ClientOutdated{})
+	current.DangerousInternals().DispatchEvent(&events.Connected{})
+	if err := <-second; err != nil {
+		t.Errorf("the new attempt got %v from the previous one", err)
+	}
+	if err := <-first; err == nil || err.Error() != ErrOutdated {
+		t.Errorf("the previous attempt got %v", err)
 	}
 }
 
