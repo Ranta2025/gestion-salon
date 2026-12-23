@@ -23,8 +23,13 @@ class DateHelpers {
   /// Monday-first week, matching the most common salon bookkeeping week.
   static DateTimeRange currentWeek([DateTime? now]) {
     final n = startOfDay(now ?? DateTime.now());
-    final start = n.subtract(Duration(days: n.weekday - DateTime.monday));
-    return DateTimeRange(start: start, end: start.add(const Duration(days: 6)));
+    // Calendar arithmetic, not Duration: a day is 23 or 25 hours long when the
+    // clock changes, which used to drop the Sunday from that week.
+    final monday = n.day - (n.weekday - DateTime.monday);
+    return DateTimeRange(
+      start: DateTime(n.year, n.month, monday),
+      end: DateTime(n.year, n.month, monday + 6),
+    );
   }
 
   static DateTimeRange currentMonth([DateTime? now]) {
@@ -46,10 +51,27 @@ class DateHelpers {
   static final DateFormat _humanShort = DateFormat('d MMM', 'es');
   static final DateFormat _humanTime = DateFormat('HH:mm');
   static final DateFormat _monthLabel = DateFormat('MMM y', 'es');
+  static final DateFormat _weekday = DateFormat('EEE d MMM', 'es');
 
   static String humanDate(DateTime d) => _humanDate.format(d);
 
   static String humanShort(DateTime d) => _humanShort.format(d);
+
+  /// "Hoy", "Mañana", "Ayer" or e.g. "Vie 4 sep" (with the year when it is
+  /// not the current one) — headers of day-grouped lists.
+  static String relativeDay(DateTime d, {DateTime? now}) {
+    final today = now ?? DateTime.now();
+    // UTC so the difference is always a whole number of days.
+    final diff = DateTime.utc(d.year, d.month, d.day)
+        .difference(DateTime.utc(today.year, today.month, today.day))
+        .inDays;
+    if (diff == 0) return 'Hoy';
+    if (diff == 1) return 'Mañana';
+    if (diff == -1) return 'Ayer';
+    final text = _weekday.format(d);
+    final year = d.year == today.year ? '' : ' ${d.year}';
+    return '${text[0].toUpperCase()}${text.substring(1)}$year';
+  }
 
   static String humanTime(DateTime d) => _humanTime.format(d);
 
@@ -58,6 +80,15 @@ class DateHelpers {
     return _monthLabel.format(d);
   }
 
-  static String rangeLabel(DateTimeRange range) =>
-      '${humanShort(range.start)} – ${humanShort(range.end)}';
+  static String rangeLabel(DateTimeRange range) {
+    final start = range.start;
+    final end = range.end;
+    final suffix = end.year == DateTime.now().year ? '' : ' ${end.year}';
+    if (dayKey(start) == dayKey(end)) return '${humanShort(end)}$suffix';
+    final from = start.year == end.year
+        ? humanShort(start)
+        : '${humanShort(start)} ${start.year}';
+    return '$from – ${humanShort(end)}'
+        '${start.year == end.year ? suffix : ' ${end.year}'}';
+  }
 }

@@ -12,8 +12,9 @@ import 'state/catalog_controller.dart';
 import 'state/clients_controller.dart';
 import 'state/dashboard_controller.dart';
 import 'state/movements_controller.dart';
+import 'state/session_controller.dart';
 import 'state/settings_controller.dart';
-import 'ui/screens/splash/splash_screen.dart';
+import 'ui/screens/auth/auth_gate.dart';
 
 /// App composition root: repositories (plain) + controllers (notifier).
 /// Controllers are created and kicked off in main() before runApp, so
@@ -25,6 +26,7 @@ class GestionSalonApp extends StatelessWidget {
   final ClientsController clients;
   final CatalogController catalogs;
   final AppointmentsController appointments;
+  final SessionController session;
 
   const GestionSalonApp({
     super.key,
@@ -34,6 +36,7 @@ class GestionSalonApp extends StatelessWidget {
     required this.clients,
     required this.catalogs,
     required this.appointments,
+    required this.session,
   });
 
   @override
@@ -50,6 +53,7 @@ class GestionSalonApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: clients),
         ChangeNotifierProvider.value(value: catalogs),
         ChangeNotifierProvider.value(value: appointments),
+        ChangeNotifierProvider.value(value: session),
       ],
       child: MaterialApp(
         title: 'Gestión Salón',
@@ -62,7 +66,7 @@ class GestionSalonApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        home: const SplashScreen(),
+        home: const AuthGate(),
       ),
     );
   }

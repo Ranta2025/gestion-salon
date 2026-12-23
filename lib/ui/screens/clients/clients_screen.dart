@@ -4,8 +4,11 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/models.dart';
 import '../../../state/clients_controller.dart';
+import '../../widgets/client_avatar.dart';
+import '../../widgets/client_form_dialog.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/ios_card.dart';
+import '../../widgets/notice_banner.dart';
 import 'client_detail_screen.dart';
 
 class ClientsScreen extends StatefulWidget {
@@ -16,7 +19,8 @@ class ClientsScreen extends StatefulWidget {
 }
 
 class _ClientsScreenState extends State<ClientsScreen> {
-  final _searchCtrl = TextEditingController();
+  late final _searchCtrl =
+      TextEditingController(text: context.read<ClientsController>().query);
 
   @override
   void dispose() {
@@ -24,169 +28,135 @@ class _ClientsScreenState extends State<ClientsScreen> {
     super.dispose();
   }
 
-  Future<void> _createClient() async {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
-    final controller = context.read<ClientsController>();
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Nuevo cliente'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              autofocus: true,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(hintText: 'Nombre'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: phoneCtrl,
-              keyboardType: TextInputType.phone,
-              decoration:
-                  const InputDecoration(hintText: 'Teléfono (opcional)'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: notesCtrl,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(hintText: 'Notas (opcional)'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final name = nameCtrl.text.trim();
-              if (name.isEmpty) return;
-              await controller.save(
-                Client(
-                  name: name,
-                  phone: phoneCtrl.text.trim().isEmpty
-                      ? null
-                      : phoneCtrl.text.trim(),
-                  notes: notesCtrl.text.trim().isEmpty
-                      ? null
-                      : notesCtrl.text.trim(),
-                  createdAt: DateTime.now(),
-                ),
-              );
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
-    );
+  void _clearSearch() {
+    _searchCtrl.clear();
+    context.read<ClientsController>().search('');
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<ClientsController>();
+    final clients = controller.clients;
+    final searching = controller.query.trim().isNotEmpty;
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: controller.search,
-                  decoration: const InputDecoration(
-                    hintText: 'Buscar por nombre',
-                    prefixIcon: Icon(Icons.search),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.accentDeep,
-                ),
-                tooltip: 'Nuevo cliente',
-                onPressed: _createClient,
-                icon: const Icon(Icons.person_add_alt, color: Colors.white),
-              ),
-            ],
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: TextField(
+            controller: _searchCtrl,
+            onChanged: controller.search,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Buscar por nombre o teléfono',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: controller.query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Borrar búsqueda',
+                      icon: const Icon(Icons.close),
+                      onPressed: _clearSearch,
+                    ),
+            ),
           ),
         ),
+        SizedBox(
+          height: 4,
+          child: controller.syncing
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: LinearProgressIndicator(minHeight: 2),
+                )
+              : null,
+        ),
+        if (controller.stale && !controller.syncing)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: NoticeBanner(
+              icon: Icons.cloud_off_outlined,
+              text: controller.error ??
+                  'Sin conexión con el salón. La lista puede estar '
+                      'desactualizada.',
+              actionLabel: 'Reintentar',
+              onAction: controller.refresh,
+            ),
+          ),
         Expanded(
-          child: controller.loading && controller.clients.isEmpty
-              ? const Center(child: CircularProgressIndicator())
-              : controller.clients.isEmpty
-                  ? EmptyState(
-                      icon: Icons.people_outline,
-                      message: controller.query.isEmpty
-                          ? 'Sin clientes todavía.\nAgregá el primero con +'
-                          : 'Ningún cliente coincide con "${controller.query}"',
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      itemCount: controller.clients.length,
-                      itemBuilder: (context, index) {
-                        final client = controller.clients[index];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: IosCard(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ),
-                            child: ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    AppColors.accent,
-                                child: Text(
-                                  client.name.characters.first.toUpperCase(),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
+          child: clients.isEmpty
+              ? Center(
+                  child: controller.loading
+                      ? const CircularProgressIndicator()
+                      : SingleChildScrollView(
+                          child: searching
+                              ? EmptyState(
+                                  icon: Icons.search_off,
+                                  message: 'Nadie coincide con '
+                                      '“${controller.query.trim()}”',
+                                  actionLabel: 'Crear cliente',
+                                  onAction: () => showClientForm(
+                                    context,
+                                    initialName: controller.query.trim(),
                                   ),
+                                )
+                              : EmptyState(
+                                  icon: Icons.people_outline,
+                                  message: 'Todavía no hay clientes',
+                                  actionLabel: 'Agregar el primero',
+                                  onAction: () => showClientForm(context),
                                 ),
-                              ),
-                              title: Text(
-                                client.name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              subtitle: client.phone != null
-                                  ? Text(
-                                      client.phone!,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    )
-                                  : null,
-                              trailing: const Icon(
-                                Icons.chevron_right,
-                                color: AppColors.textSecondary,
-                              ),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      ClientDetailScreen(client: client),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                        ),
+                )
+              : RefreshIndicator(
+                  onRefresh: controller.refresh,
+                  child: ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                    itemCount: clients.length,
+                    itemBuilder: (_, index) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _ClientCard(client: clients[index]),
                     ),
+                  ),
+                ),
         ),
       ],
+    );
+  }
+}
+
+class _ClientCard extends StatelessWidget {
+  final Client client;
+
+  const _ClientCard({required this.client});
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = client.phone;
+    return IosCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ClientDetailScreen(client: client),
+        ),
+      ),
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: ClientAvatar(name: client.name),
+        title: Text(
+          client.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: phone == null
+            ? null
+            : Text(
+                phone,
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
+        trailing:
+            const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+      ),
     );
   }
 }

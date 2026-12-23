@@ -2,219 +2,285 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../state/appointments_controller.dart';
 import '../../../state/catalog_controller.dart';
 import '../../../state/clients_controller.dart';
 import '../../../state/dashboard_controller.dart';
 import '../../../state/movements_controller.dart';
+import '../../../state/session_controller.dart';
 import '../../../state/settings_controller.dart';
+import '../../widgets/dialogs.dart';
 import '../../widgets/ios_card.dart';
 import '../../widgets/section_title.dart';
 import '../cash_close/cash_close_history_screen.dart';
 import '../catalogs/catalogs_screen.dart';
-import 'goal_sheet.dart';
+import 'goal_dialog.dart';
 
-/// Settings: currency, monthly goal, catalogs, cash-close history,
-/// local backup/restore. Everything stays on-device.
-class SettingsScreen extends StatefulWidget {
+/// Settings: currency, monthly goal, catalogs, cash-close history, local
+/// backup/restore and the salon account.
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
+  Future<void> _runBackupAction(
+    BuildContext context,
+    Future<void> Function() action,
+  ) async {
+    final controller = context.read<SettingsController>();
+    await action();
+    final message = controller.lastMessage;
+    if (message != null && context.mounted) showMessage(context, message);
+  }
 
-class _SettingsScreenState extends State<SettingsScreen> {
-  Future<void> _editCurrency(SettingsController controller) async {
-    final symbolCtrl = TextEditingController(text: controller.currencySymbol);
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Símbolo de moneda'),
-        content: TextField(
-          controller: symbolCtrl,
-          autofocus: true,
-          maxLength: 4,
-          decoration: const InputDecoration(hintText: r'$'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar'),
+  Future<void> _restore(BuildContext context) async {
+    final controller = context.read<SettingsController>();
+    final confirmed = await confirmDialog(
+      context,
+      title: 'Restaurar respaldo',
+      message:
+          'Los datos de este teléfono se reemplazan por los del archivo '
+          'y no se puede deshacer. Si no estás seguro, exportá un respaldo '
+          'antes.',
+      confirmLabel: 'Elegir archivo',
+    );
+    if (confirmed && context.mounted) {
+      final reload = _reloadEverything(context);
+      await _runBackupAction(
+        context,
+        () => controller.importBackup(onRestored: reload),
+      );
+    }
+  }
+
+  /// Every screen keeps its data in memory, so after a restore all of them
+  /// have to load the new one. The dashboard follows the movements.
+  Future<void> Function() _reloadEverything(BuildContext context) {
+    final catalogs = context.read<CatalogController>();
+    final clients = context.read<ClientsController>();
+    final movements = context.read<MovementsController>();
+    final appointments = context.read<AppointmentsController>();
+    final dashboard = context.read<DashboardController>();
+    return () async {
+      await catalogs.refresh();
+      await clients.search(clients.query);
+      await movements.refresh();
+      await dashboard.refresh();
+      await appointments.rebuildReminders();
+    };
+  }
+
+  Future<void> _signOut(BuildContext context) async {
+    final session = context.read<SessionController>();
+    final confirmed = await confirmDialog(
+      context,
+      title: 'Cerrar sesión',
+      message:
+          'Vas a necesitar tu correo y contraseña para volver a entrar. '
+          'Los datos de este teléfono no se borran.',
+      confirmLabel: 'Cerrar sesión',
+    );
+    if (confirmed) await session.signOut();
+  }
+
+  void _push(BuildContext context, Widget screen) =>
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => screen));
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<SettingsController>();
+    final goal = context.watch<DashboardController>().goal;
+    final email = context.watch<SessionController>().email;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ajustes')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          const SectionTitle('Negocio'),
+          const SizedBox(height: 8),
+          IosCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                _SettingTile(
+                  icon: Icons.payments_outlined,
+                  title: 'Moneda',
+                  value: controller.currencySymbol,
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => const _CurrencyDialog(),
+                  ),
+                ),
+                const Divider(),
+                _SettingTile(
+                  icon: Icons.flag_outlined,
+                  title: 'Meta mensual',
+                  value: goal == null
+                      ? 'Sin definir'
+                      : Formatters.money(goal.amount),
+                  onTap: () => editMonthlyGoal(context),
+                ),
+                const Divider(),
+                _SettingTile(
+                  icon: Icons.dashboard_customize_outlined,
+                  title: 'Servicios y categorías',
+                  onTap: () => _push(context, const CatalogsScreen()),
+                ),
+                const Divider(),
+                _SettingTile(
+                  icon: Icons.lock_outline,
+                  title: 'Cierres de caja',
+                  onTap: () => _push(context, const CashCloseHistoryScreen()),
+                ),
+              ],
+            ),
           ),
-          FilledButton(
-            onPressed: () async {
-              await controller.setCurrency(symbolCtrl.text);
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
-            },
-            child: const Text('Guardar'),
+          const SizedBox(height: 20),
+          const SectionTitle('Respaldo de datos'),
+          const SizedBox(height: 8),
+          IosCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Un archivo con todos tus datos. Guardalo fuera del teléfono '
+                  '(Drive, WhatsApp, PC) y restauralo si cambiás de equipo.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  icon: const Icon(Icons.upload_outlined),
+                  label: Text(controller.busy ? 'Trabajando…' : 'Exportar'),
+                  onPressed: controller.busy
+                      ? null
+                      : () =>
+                            _runBackupAction(context, controller.exportBackup),
+                ),
+                const SizedBox(height: 4),
+                TextButton.icon(
+                  icon: const Icon(Icons.download_outlined),
+                  label: const Text('Restaurar un respaldo'),
+                  onPressed: controller.busy ? null : () => _restore(context),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          const SectionTitle('Cuenta del salón'),
+          const SizedBox(height: 8),
+          IosCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                if (email != null) ...[
+                  ListTile(
+                    leading: const Icon(Icons.mail_outline),
+                    title: Text(email, overflow: TextOverflow.ellipsis),
+                  ),
+                  const Divider(),
+                ],
+                ListTile(
+                  leading: const Icon(
+                    Icons.logout,
+                    color: AppColors.expenseDeep,
+                  ),
+                  title: const Text(
+                    'Cerrar sesión',
+                    style: TextStyle(color: AppColors.expenseDeep),
+                  ),
+                  onTap: () => _signOut(context),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'La app funciona sin internet: los datos se guardan en este '
+            'teléfono. Los clientes se actualizan desde el salón cuando hay '
+            'conexión.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
         ],
       ),
     );
   }
+}
 
-  Future<void> _runBackupAction(
-    Future<void> Function() action,
-  ) async {
-    final controller = context.read<SettingsController>();
-    await action();
-    if (!mounted) return;
-    final message = controller.lastMessage;
-    if (message != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-      );
-    }
+class _SettingTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? value;
+  final VoidCallback onTap;
+
+  const _SettingTile({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: value == null
+          ? null
+          : Text(
+              value!,
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+      trailing: const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+      onTap: onTap,
+    );
+  }
+}
+
+class _CurrencyDialog extends StatefulWidget {
+  const _CurrencyDialog();
+
+  @override
+  State<_CurrencyDialog> createState() => _CurrencyDialogState();
+}
+
+class _CurrencyDialogState extends State<_CurrencyDialog> {
+  late final _symbol = TextEditingController(
+    text: context.read<SettingsController>().currencySymbol,
+  );
+
+  @override
+  void dispose() {
+    _symbol.dispose();
+    super.dispose();
   }
 
-  /// Every screen keeps its data in memory, so after a restore they all have
-  /// to load the restored one.
-  Future<void> _reloadEverything() async {
-    final appointments = context.read<AppointmentsController>();
-    await Future.wait([
-      context.read<DashboardController>().refresh(),
-      context.read<MovementsController>().refresh(),
-      context.read<ClientsController>().refresh(),
-      context.read<CatalogController>().refresh(),
-    ]);
-    await appointments.rescheduleReminders();
+  Future<void> _save() async {
+    await context.read<SettingsController>().setCurrency(_symbol.text);
+    if (mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = context.watch<SettingsController>();
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      children: [
-        const SectionTitle('Negocio'),
-        const SizedBox(height: 8),
-        IosCard(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Column(
-            children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.payments_outlined),
-                title: const Text('Moneda'),
-                subtitle: Text('Símbolo actual: ${controller.currencySymbol}'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _editCurrency(controller),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.flag_outlined),
-                title: const Text('Meta mensual'),
-                subtitle: const Text('Objetivo de ingresos del mes en curso'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => showGoalSheet(context),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.dashboard_customize_outlined),
-                title: const Text('Catálogos'),
-                subtitle: const Text('Servicios y categorías de gasto'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const CatalogsScreen(),
-                  ),
-                ),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.lock_outline),
-                title: const Text('Cierres de caja'),
-                subtitle: const Text('Historial de días cerrados'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const CashCloseHistoryScreen(),
-                  ),
-                ),
-              ),
-            ],
-          ),
+    return AlertDialog(
+      title: const Text('Símbolo de moneda'),
+      content: TextField(
+        controller: _symbol,
+        autofocus: true,
+        maxLength: 4,
+        onSubmitted: (_) => _save(),
+        decoration: const InputDecoration(hintText: r'$'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
         ),
-        const SizedBox(height: 16),
-        const SectionTitle('Respaldo de datos'),
-        const SizedBox(height: 8),
-        IosCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'El respaldo es un archivo JSON con TODOS tus datos. '
-                'Guardalo donde quieras (Drive, WhatsApp, PC) y '
-                'restauralo cuando cambies de teléfono.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      icon: const Icon(Icons.upload_outlined),
-                      label: const Text('Exportar'),
-                      onPressed: controller.busy
-                          ? null
-                          : () => _runBackupAction(
-                                controller.exportBackup,
-                              ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      icon: const Icon(Icons.download_outlined),
-                      label: const Text('Restaurar'),
-                      onPressed: controller.busy
-                          ? null
-                          : () => _runBackupAction(
-                                () => controller.importBackup(
-                                  onRestored: _reloadEverything,
-                                ),
-                              ),
-                    ),
-                  ),
-                ],
-              ),
-              if (controller.busy)
-                const Padding(
-                  padding: EdgeInsets.only(top: 12),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        IosCard(
-          child: Row(
-            children: [
-              Icon(
-                Icons.wifi_off_outlined,
-                color: AppColors.incomeDeep,
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  'Gestión Salón funciona 100% sin internet. '
-                  'Tus datos viven en este dispositivo.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        FilledButton(onPressed: _save, child: const Text('Guardar')),
       ],
     );
   }

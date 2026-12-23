@@ -4,7 +4,10 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/models/models.dart';
+import '../../../data/repositories/catalog_repository.dart';
 import '../../../state/catalog_controller.dart';
+import '../../widgets/amount_field.dart';
+import '../../widgets/dialogs.dart';
 import '../../widgets/ios_card.dart';
 
 /// Configurable catalogs: services (with saved price) and expense
@@ -12,138 +15,68 @@ import '../../widgets/ios_card.dart';
 class CatalogsScreen extends StatelessWidget {
   const CatalogsScreen({super.key});
 
-  Future<void> _serviceDialog(
-    BuildContext context, {
-    ServiceItem? existing,
-  }) async {
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final priceCtrl = TextEditingController(
-      text: existing != null && existing.price > 0
-          ? existing.price.toStringAsFixed(2)
-          : '',
-    );
+  Future<void> _editService(BuildContext context, [ServiceItem? existing]) {
     final controller = context.read<CatalogController>();
-
-    await showDialog<void>(
+    return showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(existing == null ? 'Nuevo servicio' : 'Editar servicio'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              autofocus: true,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(hintText: 'Nombre'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: priceCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                hintText: 'Precio (opcional, para autocompletar)',
-              ),
-            ),
-          ],
+      builder: (_) => _EntryDialog(
+        title: existing == null ? 'Nuevo servicio' : 'Editar servicio',
+        initialName: existing?.name ?? '',
+        initialPrice: existing?.price ?? 0,
+        withPrice: true,
+        onSave: (name, price) => controller.saveService(
+          ServiceItem(
+            id: existing?.id,
+            name: name,
+            price: price,
+            active: existing?.active ?? true,
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final name = nameCtrl.text.trim();
-              if (name.isEmpty) return;
-              final price = double.tryParse(
-                    priceCtrl.text.trim().replaceAll(',', '.'),
-                  ) ??
-                  0;
-              await controller.saveService(
-                ServiceItem(
-                  id: existing?.id,
-                  name: name,
-                  price: price,
-                  active: existing?.active ?? true,
-                ),
-              );
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
       ),
     );
   }
 
-  Future<void> _categoryDialog(
-    BuildContext context, {
+  Future<void> _editCategory(
+    BuildContext context, [
     ExpenseCategory? existing,
-  }) async {
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+  ]) {
     final controller = context.read<CatalogController>();
-
-    await showDialog<void>(
+    return showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(existing == null ? 'Nueva categoría' : 'Editar categoría'),
-        content: TextField(
-          controller: nameCtrl,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'Nombre'),
+      builder: (_) => _EntryDialog(
+        title: existing == null ? 'Nueva categoría' : 'Editar categoría',
+        initialName: existing?.name ?? '',
+        onSave: (name, _) => controller.saveExpenseCategory(
+          ExpenseCategory(
+            id: existing?.id,
+            name: name,
+            active: existing?.active ?? true,
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final name = nameCtrl.text.trim();
-              if (name.isEmpty) return;
-              await controller.saveExpenseCategory(
-                ExpenseCategory(
-                  id: existing?.id,
-                  name: name,
-                  active: existing?.active ?? true,
-                ),
-              );
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
       ),
     );
   }
 
-  Future<void> _confirmDelete(
+  Future<void> _delete(
     BuildContext context, {
-    required String what,
+    required String name,
     required Future<void> Function() onDelete,
   }) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Eliminar'),
-        content: Text('¿Eliminar "$what"? Los movimientos existentes '
-            'conservan su historial.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Eliminar'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDialog(
+      context,
+      title: 'Eliminar',
+      message: '¿Eliminar "$name"? Si ya tiene movimientos se desactiva en '
+          'lugar de borrarse, para conservar el historial.',
+      confirmLabel: 'Eliminar',
     );
-    if (confirmed == true) await onDelete();
+    if (!confirmed) return;
+    try {
+      await onDelete();
+    } catch (_) {
+      if (context.mounted) {
+        showMessage(context, 'No se pudo eliminar. Intentá de nuevo.');
+      }
+    }
   }
 
   @override
@@ -167,121 +100,248 @@ class CatalogsScreen extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            _servicesTab(context, controller),
-            _categoriesTab(context, controller),
+            _CatalogList(
+              addLabel: 'Agregar servicio',
+              onAdd: () => _editService(context),
+              entries: [
+                for (final service in controller.services)
+                  _CatalogTile(
+                    name: service.name,
+                    detail: service.price > 0
+                        ? Formatters.money(service.price)
+                        : 'Sin precio guardado',
+                    active: service.active,
+                    onToggle: () => controller.toggleService(service),
+                    onEdit: () => _editService(context, service),
+                    onDelete: () => _delete(
+                      context,
+                      name: service.name,
+                      onDelete: () => controller.deleteService(service.id!),
+                    ),
+                  ),
+              ],
+            ),
+            _CatalogList(
+              addLabel: 'Agregar categoría',
+              onAdd: () => _editCategory(context),
+              entries: [
+                for (final category in controller.expenseCategories)
+                  _CatalogTile(
+                    name: category.name,
+                    active: category.active,
+                    onToggle: () => controller.toggleExpenseCategory(category),
+                    onEdit: () => _editCategory(context, category),
+                    onDelete: () => _delete(
+                      context,
+                      name: category.name,
+                      onDelete: () =>
+                          controller.deleteExpenseCategory(category.id!),
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _servicesTab(BuildContext context, CatalogController controller) {
+class _CatalogList extends StatelessWidget {
+  final String addLabel;
+  final VoidCallback onAdd;
+  final List<Widget> entries;
+
+  const _CatalogList({
+    required this.addLabel,
+    required this.onAdd,
+    required this.entries,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        for (final service in controller.services)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: IosCard(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  service.name,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: service.active
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
-                  ),
-                ),
-                subtitle: service.price > 0
-                    ? Text(Formatters.money(service.price))
-                    : const Text('Sin precio guardado'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Switch(
-                      value: service.active,
-                      activeTrackColor: AppColors.income,
-                      onChanged: (_) => controller.toggleService(service),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.edit_outlined, size: 20),
-                      onPressed: () =>
-                          _serviceDialog(context, existing: service),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 20),
-                      onPressed: () => _confirmDelete(
-                        context,
-                        what: service.name,
-                        onDelete: () =>
-                            controller.deleteService(service.id!),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        const SizedBox(height: 8),
         FilledButton.icon(
           icon: const Icon(Icons.add),
-          label: const Text('Agregar servicio'),
-          onPressed: () => _serviceDialog(context),
+          label: Text(addLabel),
+          onPressed: onAdd,
         ),
+        const SizedBox(height: 12),
+        for (final entry in entries)
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: entry),
       ],
     );
   }
+}
 
-  Widget _categoriesTab(
-    BuildContext context,
-    CatalogController controller,
-  ) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        for (final category in controller.expenseCategories)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: IosCard(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  category.name,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.edit_outlined, size: 20),
-                      onPressed: () =>
-                          _categoryDialog(context, existing: category),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline, size: 20),
-                      onPressed: () => _confirmDelete(
-                        context,
-                        what: category.name,
-                        onDelete: () =>
-                            controller.deleteExpenseCategory(category.id!),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+/// Tap to edit; the switch hides it from the forms without deleting it.
+class _CatalogTile extends StatelessWidget {
+  final String name;
+  final String? detail;
+  final bool active;
+  final VoidCallback onToggle;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  const _CatalogTile({
+    required this.name,
+    required this.active,
+    required this.onToggle,
+    required this.onEdit,
+    required this.onDelete,
+    this.detail,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = active ? detail : 'Desactivado';
+    return IosCard(
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        contentPadding: const EdgeInsets.fromLTRB(16, 2, 4, 2),
+        onTap: onEdit,
+        title: Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            color: active ? AppColors.textPrimary : AppColors.textSecondary,
           ),
-        const SizedBox(height: 8),
-        FilledButton.icon(
-          icon: const Icon(Icons.add),
-          label: const Text('Agregar categoría'),
-          onPressed: () => _categoryDialog(context),
+        ),
+        subtitle: subtitle == null
+            ? null
+            : Text(
+                subtitle,
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Switch(
+              value: active,
+              activeTrackColor: AppColors.incomeDeep,
+              onChanged: (_) => onToggle(),
+            ),
+            IconButton(
+              tooltip: 'Eliminar $name',
+              icon: const Icon(Icons.delete_outline, size: 20),
+              onPressed: onDelete,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EntryDialog extends StatefulWidget {
+  final String title;
+  final String initialName;
+  final double initialPrice;
+  final bool withPrice;
+  final Future<void> Function(String name, double price) onSave;
+
+  const _EntryDialog({
+    required this.title,
+    required this.initialName,
+    required this.onSave,
+    this.initialPrice = 0,
+    this.withPrice = false,
+  });
+
+  @override
+  State<_EntryDialog> createState() => _EntryDialogState();
+}
+
+class _EntryDialogState extends State<_EntryDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.initialName);
+  late final _price = TextEditingController(
+    text: widget.initialPrice > 0
+        ? Formatters.amountInput(widget.initialPrice)
+        : '',
+  );
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _price.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    String error;
+    try {
+      await widget.onSave(
+        _name.text.trim(),
+        Formatters.parseAmount(_price.text) ?? 0,
+      );
+      if (mounted) Navigator.pop(context);
+      return;
+    } on DuplicateNameException {
+      error = 'Ya existe uno con ese nombre (puede estar desactivado)';
+    } catch (_) {
+      error = 'No se pudo guardar. Intentá de nuevo.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _error = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      scrollable: true,
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _name,
+              autofocus: widget.initialName.isEmpty,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: 'Nombre',
+                errorText: _error,
+                errorMaxLines: 2,
+              ),
+              validator: (text) =>
+                  (text ?? '').trim().isEmpty ? 'Escribí el nombre' : null,
+            ),
+            if (widget.withPrice) ...[
+              const SizedBox(height: 12),
+              AmountField(
+                controller: _price,
+                label: 'Precio (opcional)',
+                optional: true,
+                onSubmitted: _save,
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: const Text('Guardar'),
         ),
       ],
     );

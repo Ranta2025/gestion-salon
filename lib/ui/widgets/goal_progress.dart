@@ -44,23 +44,20 @@ class GoalProgress extends StatelessWidget {
     final progress = (current / goal!).clamp(0.0, 1.0);
     final reached = current >= goal!;
 
-    return Column(
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              reached ? '¡Meta alcanzada!' : 'Meta del mes',
-              style: const TextStyle(fontWeight: FontWeight.w600),
+            Expanded(
+              child: Text(
+                reached ? '¡Meta alcanzada!' : 'Meta del mes',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
             Text(
-              '${Formatters.money(current)} / ${Formatters.money(goal!)}',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
+              Formatters.percent(current / goal! * 100),
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ],
         ),
@@ -74,16 +71,23 @@ class GoalProgress extends StatelessWidget {
             valueColor: const AlwaysStoppedAnimation(AppColors.goal),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Text(
-          Formatters.percent(progress * 100),
+          reached
+              ? '${Formatters.money(current)} de ${Formatters.money(goal!)}'
+              : '${Formatters.money(current)} de ${Formatters.money(goal!)} · '
+                  'faltan ${Formatters.money(goal! - current)}',
           style: const TextStyle(
             fontSize: 12,
-            fontWeight: FontWeight.w700,
             color: AppColors.textSecondary,
           ),
         ),
       ],
+    );
+    return InkWell(
+      onTap: onSetGoal,
+      borderRadius: BorderRadius.circular(12),
+      child: content,
     );
   }
 }

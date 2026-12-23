@@ -35,6 +35,8 @@ class TrendChart extends StatelessWidget {
         LineChartBarData(
           isCurved: true,
           curveSmoothness: 0.35,
+          // Without this the curve dips below zero between months.
+          preventCurveOverShooting: true,
           color: color,
           barWidth: 3,
           dotData: const FlDotData(show: false),
@@ -48,7 +50,7 @@ class TrendChart extends StatelessWidget {
           ],
         );
 
-    return SizedBox(
+    final chart = SizedBox(
       height: height,
       child: LineChart(
         LineChartData(
@@ -95,6 +97,46 @@ class TrendChart extends StatelessWidget {
           ],
         ),
       ),
+    );
+
+    return Column(
+      children: [
+        chart,
+        const SizedBox(height: 8),
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _LegendDot(color: AppColors.incomeDeep, label: 'Ingresos'),
+            SizedBox(width: 16),
+            _LegendDot(color: AppColors.expenseDeep, label: 'Gastos'),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _LegendDot({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
+      ],
     );
   }
 }

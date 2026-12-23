@@ -58,29 +58,36 @@ class IncomeExpensePie extends StatelessWidget {
                     ],
             ),
           ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Balance',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
+          // Stays inside the ring with large amounts or large system text.
+          SizedBox(
+            width: size * 0.56,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Balance',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  Text(
+                    Formatters.moneyCompact(net),
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: net >= 0
+                          ? AppColors.incomeDeep
+                          : AppColors.expenseDeep,
+                    ),
+                  ),
+                ],
               ),
-              Text(
-                Formatters.moneyCompact(net),
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                  color: net >= 0
-                      ? AppColors.incomeDeep
-                      : AppColors.expenseDeep,
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),

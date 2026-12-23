@@ -30,6 +30,7 @@ class PagedListView extends StatelessWidget {
         return false;
       },
       child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: padding,
         itemCount: itemCount + (hasMore ? 1 : 0),
         itemBuilder: (context, index) => index < itemCount

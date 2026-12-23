@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The app talks to the salon API (login, clients, appointments). Flutter only
+         adds INTERNET to the debug and profile manifests, so a release build had
+         no network access and every request failed as "sin conexión". -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Required by flutter_local_notifications to reschedule notifications after a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Required by flutter_local_notifications to schedule notifications with exact timing

@@ -120,6 +120,16 @@ class Movement {
 
 class Client {
   final int? id;
+
+  /// Id en el servidor del salón. Nulo mientras la ficha solo vive en el
+  /// teléfono: se completa cuando el servidor la acepta. Los ids del salón son
+  /// strings opacos y no pueden ser la PK local sin migrar todas las claves
+  /// foráneas de appointments.
+  final String? remoteId;
+
+  /// Edited on this phone and not sent to the salon yet. The next read from the
+  /// server must not overwrite it, or the edit would be lost silently.
+  final bool pendingSync;
   final String name;
   final String? phone;
   final String? notes;
@@ -127,6 +137,8 @@ class Client {
 
   const Client({
     this.id,
+    this.remoteId,
+    this.pendingSync = false,
     required this.name,
     this.phone,
     this.notes,
@@ -135,6 +147,8 @@ class Client {
 
   Map<String, Object?> toMap() => {
         'id': id,
+        'remote_id': remoteId,
+        'pending_sync': pendingSync ? 1 : 0,
         'name': name,
         'phone': phone,
         'notes': notes,
@@ -143,6 +157,8 @@ class Client {
 
   factory Client.fromMap(Map<String, Object?> map) => Client(
         id: map['id'] as int?,
+        remoteId: map['remote_id'] as String?,
+        pendingSync: (map['pending_sync'] as int? ?? 0) == 1,
         name: map['name'] as String,
         phone: map['phone'] as String?,
         notes: map['notes'] as String?,

@@ -1,29 +1,36 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../home_shell.dart';
 
 /// Branded splash screen shown right after the native (OS-level) splash
 /// hands off to the Flutter engine. Purely a branding beat: shows the app
-/// icon and an indeterminate loading indicator for just under a
-/// second, then navigates to [HomeShell].
+/// icon and an indeterminate loading indicator for a tasteful minimum
+/// duration, then calls [onDone]. It doesn't navigate by itself: replacing
+/// the route would remove the session gate that lives in it.
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+  final VoidCallback onDone;
+
+  const SplashScreen({super.key, required this.onDone});
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
 class _SplashScreenState extends State<SplashScreen> {
+  late final Timer _timer;
+
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 900), () {
-      if (!mounted) return;
-      Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute(builder: (_) => const HomeShell()));
-    });
+    _timer = Timer(const Duration(milliseconds: 900), () => widget.onDone());
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
   }
 
   @override

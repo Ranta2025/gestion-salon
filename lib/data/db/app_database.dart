@@ -10,7 +10,7 @@ class AppDatabase {
   AppDatabase._();
 
   static const String _dbName = 'gestion_salon.db';
-  static const int _dbVersion = 4;
+  static const int _dbVersion = 6;
 
   /// The open is memoized as a future, not as its result: every controller
   /// loads at launch, so several callers ask for the database before the
@@ -122,14 +122,37 @@ class AppDatabase {
         "DEFAULT 'scheduled'",
       );
     }
-    if (oldVersion < 4) {
+    if (oldVersion < 5) {
+      // Two builds used version 4 for different things: one added remote_id
+      // and the other the indexes. Everything here checks what is already
+      // there, so a database from either of them ends up complete.
+      //
+      // El id del servidor, al lado del id local. La app no puede usar el id
+      // del salón como PK: la base ya tiene filas con ids numéricos y las
+      // claves foráneas de appointments apuntan a ellos. Aditiva y nullable a
+      // propósito: las filas viejas quedan sin remote_id hasta que sincronicen.
+      final columns = await db.rawQuery('PRAGMA table_info(clients)');
+      if (!columns.any((c) => c['name'] == 'remote_id')) {
+        await db.execute('ALTER TABLE clients ADD COLUMN remote_id TEXT');
+      }
       await db.execute('DROP INDEX IF EXISTS idx_movements_date');
       await _createMovementIndexes(db);
+    }
+    if (oldVersion < 6) {
+      // Marks clients edited on this phone, so a read from the salon does not
+      // overwrite them. Its own version: a database already on 5 needs it too.
+      final columns = await db.rawQuery('PRAGMA table_info(clients)');
+      if (!columns.any((c) => c['name'] == 'pending_sync')) {
+        await db.execute(
+          'ALTER TABLE clients ADD COLUMN pending_sync '
+          'INTEGER NOT NULL DEFAULT 0',
+        );
+      }
     }
   }
 
   /// Indexes that let the aggregates of every refresh be answered from the
-  /// index alone, without reading the whole `movements` table (version 4).
+  /// index alone, without reading the whole `movements` table (version 5).
   static Future<void> _createMovementIndexes(Database db) async {
     // Totals by date range. Also covers what the plain `date` index did.
     await db.execute(
@@ -155,7 +178,9 @@ class AppDatabase {
         name TEXT NOT NULL,
         phone TEXT,
         notes TEXT,
-        created_at TEXT NOT NULL
+        created_at TEXT NOT NULL,
+        remote_id TEXT,
+        pending_sync INTEGER NOT NULL DEFAULT 0
       )
     ''');
 

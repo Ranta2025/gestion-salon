@@ -115,17 +115,20 @@ class FinanceRepository {
     return close;
   }
 
-  Future<bool> isDayClosed(DateTime day) async {
+  Future<CashClose?> closeForDay(DateTime day) async {
     final db = await AppDatabase.database;
     final rows = await db.query(
       'cash_closes',
       where: 'date = ?',
       whereArgs: [DateHelpers.dayKey(day)],
     );
-    return rows.isNotEmpty;
+    return rows.isEmpty ? null : CashClose.fromMap(rows.first);
   }
 
-  Future<List<CashClose>> listCloses({int limit = 60}) async {
+  Future<bool> isDayClosed(DateTime day) async =>
+      await closeForDay(day) != null;
+
+  Future<List<CashClose>> listCloses({int limit = 1000}) async {
     final db = await AppDatabase.database;
     final rows =
         await db.query('cash_closes', orderBy: 'date DESC', limit: limit);

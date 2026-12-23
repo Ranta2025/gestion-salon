@@ -2,7 +2,8 @@
 
 App móvil para la administración financiera de un salón de belleza: registro de
 ingresos y gastos diarios, clientes, catálogos, citas, reportes, cierre de caja
-y metas mensuales. Funciona **100 % offline** en Android y iOS.
+y metas mensuales, en Android y iOS. Se entra con la cuenta del salón; después
+funciona sin internet, con los datos guardados en el teléfono.
 
 > Idioma de la app: español. Código, identificadores y comentarios: inglés.
 
@@ -14,14 +15,16 @@ y metas mensuales. Funciona **100 % offline** en Android y iOS.
   (efectivo, transferencia, tarjeta, otro) y nota opcional.
 - **Gastos**: fecha, monto, categoría (catálogo configurable), proveedor,
   método de pago y nota opcional.
-- **Dashboard**: balance día/semana/mes/año, gráfico circular pastel
-  (menta = ingresos, coral = gastos) con balance neto, circular de gastos por
+- **Dashboard**: balance día/semana/mes/año, gráfico circular
+  (verde = ingresos, rojo = gastos) con balance neto, circular de gastos por
   categoría, tendencia mensual ingresos vs. gastos, últimos 5 movimientos,
   progreso de meta mensual y acción de cierre de caja.
-- **Clientes**: alta con nombre, teléfono y notas, búsqueda por nombre, ficha
-  con historial de visitas (movimientos de ingreso asociados) y total gastado.
-- **Citas**: agenda con estados (pendiente, completada, cancelada), historial y
-  recordatorios por notificación local.
+- **Clientes**: alta con nombre, teléfono y notas, búsqueda por nombre o
+  teléfono, ficha con historial de visitas y total gastado, y accesos para
+  agendar o cobrar. Se actualizan desde el salón cuando hay conexión; lo que se
+  edita o borra en el teléfono todavía no se envía al salón.
+- **Citas**: pendientes e historial agrupados por día, cobro directo desde la
+  lista y recordatorios por notificación local.
 - **Reportes**: filtros por rango de fechas, categoría, empleada y tipo
   (ingreso/gasto), con totales y exportación a **PDF** (título, período,
   gráfico y tabla) y **CSV** compatible con Excel. Todo generado localmente.
@@ -47,8 +50,9 @@ y metas mensuales. Funciona **100 % offline** en Android y iOS.
 | Formato   | intl (locale `es`) |
 | Notifs.   | flutter_local_notifications + timezone |
 
-Sin dependencias de red: sin google_fonts, sin HTTP, sin servicios cloud. El
-manifest de release **no** pide permiso de INTERNET.
+La única conexión es con la API del salón (`http`), para el inicio de sesión y
+los clientes. La dirección se puede cambiar al compilar con
+`--dart-define=API_BASE_URL=...`.
 
 ## Arquitectura
 
@@ -89,14 +93,17 @@ test/
   repository_test.dart           # Repositorios contra SQLite en memoria (sqflite_common_ffi)
   appointments_controller_test.dart
   notification_service_test.dart
-  performance_and_backup_test.dart # Paginado, totales, respaldo, PDF grande, migración v4
+  performance_and_backup_test.dart # Paginado, totales, respaldo, PDF grande, índices
+  data_safety_test.dart          # Respaldo, migraciones, sincronización, cobro único
+  app_regression_test.dart       # Errores corregidos, sobre las pantallas reales
+  app_flow_test.dart             # Recorridos diarios de punta a punta
 ```
 
 ## Requisitos
 
 - Flutter 3.47+ (probado con 3.47.4) y Dart 3.13+
 - Android SDK / Xcode para compilar en cada plataforma
-- Sin backend ni claves: todo es local
+- Una cuenta en la API del salón para iniciar sesión
 
 ## Instalación y ejecución
 

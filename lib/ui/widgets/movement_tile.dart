@@ -11,7 +11,19 @@ class MovementTile extends StatelessWidget {
   final Movement movement;
   final VoidCallback? onTap;
 
-  const MovementTile({super.key, required this.movement, this.onTap});
+  /// false in lists already grouped by day: shows the time instead.
+  final bool showDate;
+
+  /// false where every movement belongs to the same client.
+  final bool showClient;
+
+  const MovementTile({
+    super.key,
+    required this.movement,
+    this.onTap,
+    this.showDate = true,
+    this.showClient = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -20,9 +32,11 @@ class MovementTile extends StatelessWidget {
     final bg = isIncome ? AppColors.income : AppColors.expense;
 
     final subtitleParts = <String>[
-      DateHelpers.humanShort(movement.date),
+      showDate
+          ? DateHelpers.humanShort(movement.date)
+          : DateHelpers.humanTime(movement.date),
+      if (showClient && movement.clientName != null) movement.clientName!,
       Labels.payment(movement.paymentMethod),
-      if (movement.clientName != null) movement.clientName!,
       if (movement.employee != null && movement.employee!.isNotEmpty)
         movement.employee!,
       if (movement.supplier != null && movement.supplier!.isNotEmpty)

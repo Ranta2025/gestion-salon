@@ -36,14 +36,18 @@ class NotificationService {
   static const String _channelDescription =
       'Recordatorios 24 horas antes de un turno agendado';
 
+  static Future<void>? _ready;
+
   /// Initializes the plugin, wires the device's local timezone into the
   /// `timezone` package, and requests notification permissions.
   ///
-  /// Runs after the first frame, so launch never waits for it. Scheduling
-  /// waits for it instead, and the work is done only once.
-  Future<void> init() => _ready ??= _init();
-
-  Future<void>? _ready;
+  /// Runs once for the whole app. `main()` starts it without waiting (the
+  /// permission dialog must not hold the first frame) and scheduling waits
+  /// for it, so a reminder created right after launch is not lost.
+  Future<void> init() => _ready ??= _init().catchError((Object error) {
+        _ready = null; // Let the next attempt start over.
+        throw error;
+      });
 
   Future<void> _init() async {
     tz_data.initializeTimeZones();
@@ -58,10 +62,14 @@ class NotificationService {
     );
     await _plugin.initialize(settings: initSettings);
 
-    await _plugin
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.requestNotificationsPermission();
+    try {
+      await _plugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestNotificationsPermission();
+    } catch (_) {
+      // Scheduling still works; the user can grant it from system settings.
+    }
     // iOS/macOS permissions are requested during `initialize` above via
     // `DarwinInitializationSettings`' default `request*Permission` flags.
   }
@@ -132,7 +140,7 @@ class NotificationService {
     return notificationId;
   }
 
-  /// Cancels every reminder of the app.
+  /// Cancels every reminder this app scheduled.
   Future<void> cancelAllReminders() => _plugin.cancelAll();
 
   /// Cancels a previously scheduled reminder.

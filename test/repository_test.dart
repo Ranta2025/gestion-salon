@@ -485,4 +485,55 @@ void main() {
     expect(DateHelpers.dayKey(a), '2026-01-05');
     expect(DateHelpers.monthKey(a), '2026-01');
   });
+
+  test('la búsqueda encuentra por teléfono y no trata % como comodín', () async {
+    await clients.insert(
+      Client(name: 'Lucía', phone: '11 5555-8888', createdAt: DateTime.now()),
+    );
+    await clients.insert(
+      Client(name: 'Pedro', phone: '11 4444-1111', createdAt: DateTime.now()),
+    );
+
+    final porTelefono = await clients.search('5555');
+    expect(
+      porTelefono.map((c) => c.name),
+      contains('Lucía'),
+      reason: 'en un salón se busca por teléfono cuando llama la clienta',
+    );
+
+    final porNombre = await clients.search('Lucía');
+    expect(porNombre.map((c) => c.name), contains('Lucía'));
+
+    expect(
+      await clients.search('%'),
+      isEmpty,
+      reason: 'un % escrito por la persona es un carácter, no un comodín de SQL',
+    );
+  });
+
+  test('upgrading a version-5 database adds pending_sync and keeps clients',
+      () async {
+    await clients.insert(Client(name: 'Ana', createdAt: DateTime(2026)));
+    await db.execute('ALTER TABLE clients DROP COLUMN pending_sync');
+
+    await AppDatabase.upgradeSchemaForTest(db, 5);
+    // What failed without the column.
+    await clients.upsertRemote([
+      Client(name: 'Bea', remoteId: 'r1', createdAt: DateTime(2026)),
+    ]);
+
+    final all = await clients.search('');
+    expect(all.map((c) => c.name), ['Ana', 'Bea']);
+    expect(all.every((c) => !c.pendingSync), isTrue);
+  });
+
+  test('client search ignores case and accents', () async {
+    await clients.insert(Client(name: 'Ángela Núñez', createdAt: DateTime(2026)));
+    await clients.insert(Client(name: 'Bea', createdAt: DateTime(2026)));
+
+    for (final text in ['ángela', 'Angela', 'NÚÑEZ', 'nunez']) {
+      final found = await clients.search(text);
+      expect(found.map((c) => c.name), ['Ángela Núñez'], reason: text);
+    }
+  });
 }
