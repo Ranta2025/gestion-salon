@@ -24,6 +24,7 @@ class AppColors {
   static const Color accentDeep = Color(0xFF1F5C66);
 
   static const Color goal = Color(0xFFE0A93B);
+  static const Color goalDeep = Color(0xFF7A5600);
   static const Color info = Color(0xFF5B9BC4);
   static const Color infoDeep = Color(0xFF1D5F8A);
 
@@ -87,7 +88,8 @@ class AppTheme {
         surface: AppColors.card,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -126,7 +128,7 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.accentDeep,
           foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(64, 52),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -160,6 +162,37 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         side: BorderSide.none,
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          backgroundColor: AppColors.field,
+          foregroundColor: AppColors.textSecondary,
+          selectedBackgroundColor: AppColors.card,
+          selectedForegroundColor: AppColors.accentDeep,
+          side: const BorderSide(color: AppColors.field, width: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(0, 44),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.card,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.card,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      progressIndicatorTheme:
+          const ProgressIndicatorThemeData(color: AppColors.accentDeep),
+      dividerTheme: const DividerThemeData(color: AppColors.line, space: 1),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
