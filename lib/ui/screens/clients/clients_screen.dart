@@ -19,14 +19,6 @@ class _ClientsScreenState extends State<ClientsScreen> {
   final _searchCtrl = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ClientsController>().refresh();
-    });
-  }
-
-  @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
@@ -129,12 +121,14 @@ class _ClientsScreenState extends State<ClientsScreen> {
           ),
         ),
         Expanded(
-          child: controller.loading
+          child: controller.loading && controller.clients.isEmpty
               ? const Center(child: CircularProgressIndicator())
               : controller.clients.isEmpty
-                  ? const EmptyState(
+                  ? EmptyState(
                       icon: Icons.people_outline,
-                      message: 'Sin clientes todavía.\nAgregá el primero con +',
+                      message: controller.query.isEmpty
+                          ? 'Sin clientes todavía.\nAgregá el primero con +'
+                          : 'Ningún cliente coincide con "${controller.query}"',
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

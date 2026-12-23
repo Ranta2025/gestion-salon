@@ -66,11 +66,7 @@ class MovementRepository {
     return Movement.fromMap(rows.first);
   }
 
-  Future<List<Movement>> query({
-    MovementFilter filter = const MovementFilter(),
-    int? limit,
-  }) async {
-    final db = await AppDatabase.database;
+  static (String, List<Object?>) _where(MovementFilter filter) {
     final where = <String>[];
     final args = <Object?>[];
 
@@ -99,14 +95,41 @@ class MovementRepository {
       where.add('m.employee = ?');
       args.add(filter.employee);
     }
+    return (where.isEmpty ? '' : ' WHERE ${where.join(' AND ')}', args);
+  }
 
-    final sql = StringBuffer(_select);
-    if (where.isNotEmpty) sql.write(' WHERE ${where.join(' AND ')}');
-    sql.write(' ORDER BY m.date DESC, m.id DESC');
-    if (limit != null) sql.write(' LIMIT $limit');
+  Future<List<Movement>> query({
+    MovementFilter filter = const MovementFilter(),
+    int? limit,
+    int offset = 0,
+  }) async {
+    final db = await AppDatabase.database;
+    final (where, args) = _where(filter);
+    final sql = StringBuffer('$_select$where ORDER BY m.date DESC, m.id DESC');
+    if (limit != null) sql.write(' LIMIT $limit OFFSET $offset');
 
     final rows = await db.rawQuery(sql.toString(), args);
     return rows.map(Movement.fromMap).toList();
+  }
+
+  /// Totals of every movement that matches [filter], however many pages the
+  /// list takes: the figures on screen never depend on what is loaded.
+  Future<Totals> totals(MovementFilter filter) async {
+    final db = await AppDatabase.database;
+    final (where, args) = _where(filter);
+    final rows = await db.rawQuery(
+      "SELECT "
+      "COALESCE(SUM(CASE WHEN m.type = 'income' THEN m.amount END), 0) "
+      "AS income, "
+      "COALESCE(SUM(CASE WHEN m.type = 'expense' THEN m.amount END), 0) "
+      "AS expense "
+      "FROM movements m$where",
+      args,
+    );
+    return Totals(
+      income: (rows.first['income'] as num).toDouble(),
+      expense: (rows.first['expense'] as num).toDouble(),
+    );
   }
 
   Future<List<Movement>> latest(int count) =>

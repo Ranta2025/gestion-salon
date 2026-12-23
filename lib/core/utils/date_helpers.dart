@@ -40,16 +40,22 @@ class DateHelpers {
     return DateTimeRange(start: DateTime(n.year, 1, 1), end: DateTime(n.year, 12, 31));
   }
 
-  static String humanDate(DateTime d) =>
-      DateFormat("d 'de' MMMM 'de' y", 'es').format(d);
+  // Lazy and reused: lists format one date per row while scrolling, and
+  // building a DateFormat costs far more than using it.
+  static final DateFormat _humanDate = DateFormat("d 'de' MMMM 'de' y", 'es');
+  static final DateFormat _humanShort = DateFormat('d MMM', 'es');
+  static final DateFormat _humanTime = DateFormat('HH:mm');
+  static final DateFormat _monthLabel = DateFormat('MMM y', 'es');
 
-  static String humanShort(DateTime d) => DateFormat('d MMM', 'es').format(d);
+  static String humanDate(DateTime d) => _humanDate.format(d);
 
-  static String humanTime(DateTime d) => DateFormat('HH:mm').format(d);
+  static String humanShort(DateTime d) => _humanShort.format(d);
+
+  static String humanTime(DateTime d) => _humanTime.format(d);
 
   static String monthLabel(String monthKeyValue) {
     final d = DateTime.parse('$monthKeyValue-01');
-    return DateFormat('MMM y', 'es').format(d);
+    return _monthLabel.format(d);
   }
 
   static String rangeLabel(DateTimeRange range) =>

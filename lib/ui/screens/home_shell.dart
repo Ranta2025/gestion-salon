@@ -23,6 +23,10 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
+  /// Tabs opened so far. A tab is built the first time it is shown and then
+  /// kept alive, so launch only pays for Inicio.
+  final Set<int> _opened = {0};
+
   static const _titles = [
     'Gestión Salón',
     'Movimientos',
@@ -160,7 +164,13 @@ class _HomeShellState extends State<HomeShell> {
           const SizedBox(width: 4),
         ],
       ),
-      body: IndexedStack(index: _index, children: _screens),
+      body: IndexedStack(
+        index: _index,
+        children: [
+          for (final (i, screen) in _screens.indexed)
+            _opened.contains(i) ? screen : const SizedBox.shrink(),
+        ],
+      ),
       floatingActionButton: _buildFab(),
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
@@ -168,7 +178,10 @@ class _HomeShellState extends State<HomeShell> {
         ),
         child: BottomNavigationBar(
           currentIndex: _index,
-          onTap: (i) => setState(() => _index = i),
+          onTap: (i) => setState(() {
+            _index = i;
+            _opened.add(i);
+          }),
           items: const [
             BottomNavigationBarItem(
               icon: Icon(Icons.home_outlined),

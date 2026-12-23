@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../data/models/models.dart';
@@ -13,17 +15,33 @@ class ClientsController extends ChangeNotifier {
   List<Client> clients = const [];
   bool loading = true;
 
+  static const Duration _searchDelay = Duration(milliseconds: 200);
+  Timer? _searchTimer;
+  int _request = 0;
+
   Future<void> refresh() async {
+    final request = ++_request;
     loading = true;
     notifyListeners();
-    clients = await _repository.search(query);
+    final result = await _repository.search(query);
+    // A newer search started meanwhile: an old, slower answer must not win.
+    if (request != _request) return;
+    clients = result;
     loading = false;
     notifyListeners();
   }
 
-  Future<void> search(String value) async {
+  /// Searches once the user pauses, instead of on every key press.
+  void search(String value) {
     query = value.trim();
-    await refresh();
+    _searchTimer?.cancel();
+    _searchTimer = Timer(_searchDelay, refresh);
+  }
+
+  @override
+  void dispose() {
+    _searchTimer?.cancel();
+    super.dispose();
   }
 
   Future<int> save(Client client) async {

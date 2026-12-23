@@ -9,17 +9,26 @@ import '../../../state/dashboard_controller.dart';
 import '../../../state/movements_controller.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/ios_card.dart';
+import '../../widgets/paged_list_view.dart';
 import 'appointment_form_screen.dart';
 
 enum _AppointmentAction { complete, edit, cancel, delete }
 
-/// Appointment history: every appointment regardless of status, newest
-/// first (as returned by `AppointmentsController.history`). Tapping a row
-/// opens a bottom sheet of actions gated by the appointment's current
-/// status. Adding a new appointment is not this screen's job — the tab's
+enum _AppointmentsView { upcoming, history }
+
+/// Appointments in two views: what comes next (scheduled, soonest first) and
+/// the whole history regardless of status, newest first. Tapping a row opens
+/// a bottom sheet of actions gated by the appointment's current status. Adding a new appointment is not this screen's job — the tab's
 /// FAB opens `AppointmentFormScreen` directly.
-class AppointmentsScreen extends StatelessWidget {
+class AppointmentsScreen extends StatefulWidget {
   const AppointmentsScreen({super.key});
+
+  @override
+  State<AppointmentsScreen> createState() => _AppointmentsScreenState();
+}
+
+class _AppointmentsScreenState extends State<AppointmentsScreen> {
+  _AppointmentsView _view = _AppointmentsView.upcoming;
 
   String _statusLabel(AppointmentStatus status) {
     switch (status) {
@@ -245,7 +254,7 @@ class AppointmentsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<AppointmentsController>();
 
-    if (controller.loading) {
+    if (controller.loading && controller.history.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -256,64 +265,107 @@ class AppointmentsScreen extends StatelessWidget {
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-      itemCount: controller.history.length,
-      itemBuilder: (context, index) {
-        final appointment = controller.history[index];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: IosCard(
-            onTap: () => _openActions(context, appointment),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        appointment.clientName ?? 'Cliente eliminado',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${DateHelpers.humanShort(appointment.dateTime)} · '
-                        '${DateHelpers.humanTime(appointment.dateTime)}',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      if (appointment.description != null &&
-                          appointment.description!.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          appointment.description!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+    final showUpcoming = _view == _AppointmentsView.upcoming;
+    final appointments =
+        showUpcoming ? controller.upcoming : controller.history;
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<_AppointmentsView>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(
+                  value: _AppointmentsView.upcoming,
+                  label: Text('Próximas (${controller.upcoming.length})'),
                 ),
-                const SizedBox(width: 12),
-                _StatusBadge(
-                  label: _statusLabel(appointment.status),
-                  color: _statusColor(appointment.status),
+                const ButtonSegment(
+                  value: _AppointmentsView.history,
+                  label: Text('Historial'),
                 ),
               ],
+              selected: {_view},
+              onSelectionChanged: (selection) =>
+                  setState(() => _view = selection.first),
             ),
           ),
-        );
-      },
+        ),
+        Expanded(
+          child: appointments.isEmpty
+              ? const EmptyState(
+                  icon: Icons.event_available_outlined,
+                  message: 'No tenés citas próximas.\n'
+                      'Las anteriores están en Historial.',
+                )
+              : PagedListView(
+                  key: ValueKey(_view),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                  itemCount: appointments.length,
+                  hasMore: !showUpcoming && controller.hasMoreHistory,
+                  onLoadMore: controller.loadMoreHistory,
+                  itemBuilder: (context, index) =>
+                      _appointmentTile(context, appointments[index]),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _appointmentTile(BuildContext context, Appointment appointment) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: IosCard(
+        onTap: () => _openActions(context, appointment),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    appointment.clientName ?? 'Cliente eliminado',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${DateHelpers.humanShort(appointment.dateTime)} · '
+                    '${DateHelpers.humanTime(appointment.dateTime)}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  if (appointment.description != null &&
+                      appointment.description!.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      appointment.description!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            _StatusBadge(
+              label: _statusLabel(appointment.status),
+              color: _statusColor(appointment.status),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

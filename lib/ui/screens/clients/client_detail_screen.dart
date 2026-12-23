@@ -11,10 +11,29 @@ import '../../widgets/movement_tile.dart';
 import '../../widgets/section_title.dart';
 
 /// Client profile + full visit history (income movements).
-class ClientDetailScreen extends StatelessWidget {
+class ClientDetailScreen extends StatefulWidget {
   final Client client;
 
   const ClientDetailScreen({super.key, required this.client});
+
+  @override
+  State<ClientDetailScreen> createState() => _ClientDetailScreenState();
+}
+
+class _ClientDetailScreenState extends State<ClientDetailScreen> {
+  Client get client => widget.client;
+
+  // Loaded once: building it inside build() ran both queries again on every
+  // rebuild (keyboard, rotation, dialogs).
+  late final Future<(List<Movement>, double)> _visits = _loadVisits();
+
+  Future<(List<Movement>, double)> _loadVisits() {
+    final repository = context.read<ClientRepository>();
+    return (
+      repository.history(client.id!),
+      repository.totalSpent(client.id!),
+    ).wait;
+  }
 
   Future<void> _edit(BuildContext context) async {
     final nameCtrl = TextEditingController(text: client.name);
@@ -113,8 +132,6 @@ class ClientDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final repository = context.read<ClientRepository>();
-
     return Scaffold(
       appBar: AppBar(
         title: Text(client.name),
@@ -131,104 +148,110 @@ class ClientDetailScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: FutureBuilder<List<Object?>>(
-        future: Future.wait([
-          repository.history(client.id!),
-          repository.totalSpent(client.id!),
-        ]),
+      body: FutureBuilder<(List<Movement>, double)>(
+        future: _visits,
         builder: (context, snapshot) {
-          final history = snapshot.data?[0] as List<Movement>? ?? const [];
-          final total = snapshot.data?[1] as double? ?? 0;
+          final (history, total) =
+              snapshot.data ?? (const <Movement>[], 0.0);
 
-          return ListView(
+          // One lazy list: a regular client's visits are built on scroll.
+          return ListView.builder(
             padding: const EdgeInsets.all(16),
-            children: [
-              IosCard(
-                child: Column(
-                  children: [
-                    CircleAvatar(
-                      radius: 30,
-                      backgroundColor: AppColors.accent,
-                      child: Text(
-                        client.name.characters.first.toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      client.name,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (client.phone != null)
-                      Text(
-                        client.phone!,
-                        style:
-                            const TextStyle(color: AppColors.textSecondary),
-                      ),
-                    if (client.notes != null && client.notes!.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          client.notes!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.income.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        'Total gastado: ${Formatters.money(total)}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.incomeDeep,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              SectionTitle('Historial de visitas (${history.length})'),
-              const SizedBox(height: 8),
-              if (history.isEmpty)
-                const IosCard(
+            itemCount: 2 + (history.isEmpty ? 1 : history.length),
+            itemBuilder: (context, index) {
+              if (index == 0) return _profileCard(total);
+              if (index == 1) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: 16, bottom: 8),
+                  child: SectionTitle('Historial de visitas (${history.length})'),
+                );
+              }
+              if (history.isEmpty) {
+                return IosCard(
                   child: Text(
-                    'Sin visitas registradas',
+                    snapshot.connectionState == ConnectionState.done
+                        ? 'Sin visitas registradas'
+                        : 'Cargando visitas...',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.textSecondary),
+                    style: const TextStyle(color: AppColors.textSecondary),
                   ),
-                )
-              else
-                IosCard(
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: IosCard(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Column(
-                    children: [
-                      for (final movement in history)
-                        MovementTile(movement: movement),
-                    ],
-                  ),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  child: MovementTile(movement: history[index - 2]),
                 ),
-            ],
+              );
+            },
           );
         },
+      ),
+    );
+  }
+
+  Widget _profileCard(double total) {
+    return IosCard(
+      child: Column(
+        children: [
+          CircleAvatar(
+            radius: 30,
+            backgroundColor: AppColors.accent,
+            child: Text(
+              client.name.characters.first.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            client.name,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (client.phone != null)
+            Text(
+              client.phone!,
+              style:
+                  const TextStyle(color: AppColors.textSecondary),
+            ),
+          if (client.notes != null && client.notes!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                client.notes!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 8,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.income.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              'Total gastado: ${Formatters.money(total)}',
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                color: AppColors.incomeDeep,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -17,14 +17,7 @@ Future<void> main() async {
   final settings = SettingsController();
   await settings.load();
 
-  // Notification setup may fail on platforms/emulators without proper
-  // support (e.g. missing timezone data or plugin channel) — that must not
-  // crash the whole app at launch, so it's isolated in its own try/catch.
-  try {
-    await NotificationService().init();
-  } catch (_) {
-    // Reminders won't fire, but the rest of the app remains usable.
-  }
+  final notifications = NotificationService();
 
   // Initial loads fire before the first frame: notifyListeners with no
   // listeners attached is a no-op, so this is safe and avoids the
@@ -33,7 +26,9 @@ Future<void> main() async {
   final movements = MovementsController()..refresh();
   final clients = ClientsController()..refresh();
   final catalogs = CatalogController()..refresh();
-  final appointments = AppointmentsController()..refresh();
+  final appointments = AppointmentsController(
+    notificationService: notifications,
+  )..refresh();
 
   runApp(
     GestionSalonApp(
@@ -45,4 +40,13 @@ Future<void> main() async {
       appointments: appointments,
     ),
   );
+
+  // Time zones and the permission prompt are not needed to paint the app, so
+  // they wait for the first frame. Setup may fail on platforms without proper
+  // support: reminders won't fire, but the rest of the app remains usable.
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    try {
+      await notifications.init();
+    } catch (_) {}
+  });
 }
