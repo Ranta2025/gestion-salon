@@ -38,7 +38,14 @@ class NotificationService {
 
   /// Initializes the plugin, wires the device's local timezone into the
   /// `timezone` package, and requests notification permissions.
-  Future<void> init() async {
+  ///
+  /// Runs after the first frame, so launch never waits for it. Scheduling
+  /// waits for it instead, and the work is done only once.
+  Future<void> init() => _ready ??= _init();
+
+  Future<void>? _ready;
+
+  Future<void> _init() async {
     tz_data.initializeTimeZones();
     final timezoneName = (await FlutterTimezone.getLocalTimezone()).identifier;
     tz.setLocalLocation(tz.getLocation(timezoneName));
@@ -87,6 +94,7 @@ class NotificationService {
     String? description,
   }) async {
     if (!shouldSchedule(appointmentAt)) return null;
+    await init();
 
     final notificationId = _notificationIdFor(appointmentId);
     final buffer = StringBuffer('Mañana tenés turno con $clientName');
@@ -123,6 +131,9 @@ class NotificationService {
 
     return notificationId;
   }
+
+  /// Cancels every reminder of the app.
+  Future<void> cancelAllReminders() => _plugin.cancelAll();
 
   /// Cancels a previously scheduled reminder.
   Future<void> cancelReminder(int notificationId) =>

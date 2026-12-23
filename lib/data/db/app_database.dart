@@ -10,19 +10,27 @@ class AppDatabase {
   AppDatabase._();
 
   static const String _dbName = 'gestion_salon.db';
-  static const int _dbVersion = 4;
+  static const int _dbVersion = 5;
 
-  static Database? _instance;
+  /// The open is memoized as a future, not as its result: every controller
+  /// loads at launch, so several callers ask for the database before the
+  /// first open finishes and all of them must share that one open.
+  static Future<Database>? _opening;
 
   static Future<Database> get database async {
-    final existing = _instance;
-    if (existing != null) return existing;
-    _instance = await _open();
-    return _instance!;
+    final opening = _opening ??= _open();
+    try {
+      return await opening;
+    } catch (_) {
+      // A failed open must not be cached: the next caller retries.
+      if (identical(_opening, opening)) _opening = null;
+      rethrow;
+    }
   }
 
   /// Visible for testing: lets unit tests inject an in-memory database.
-  static void debugSetDatabase(Database db) => _instance = db;
+  static void debugSetDatabase(Database db) =>
+      _opening = Future.value(db);
 
   /// Visible for testing: exposes the schema creator so tests can build
   /// an in-memory database with the real structure and seed data.
@@ -114,21 +122,42 @@ class AppDatabase {
         "DEFAULT 'scheduled'",
       );
     }
-    if (oldVersion < 4) {
+    if (oldVersion < 5) {
+      // Two builds used version 4 for different things: one added remote_id
+      // and the other the indexes. Everything here checks what is already
+      // there, so a database from either of them ends up complete.
+      //
       // El id del servidor, al lado del id local. La app no puede usar el id
       // del salón como PK: la base ya tiene filas con ids numéricos y las
       // claves foráneas de appointments apuntan a ellos. Aditiva y nullable a
       // propósito: las filas viejas quedan sin remote_id hasta que sincronicen.
-      //
-      // Se pregunta antes de agregar porque la columna puede existir ya: en un
-      // esquema de prueba construido con el `_onCreate` actual, o en una base
-      // que quedó a medio migrar. `ADD COLUMN` repetido revienta.
       final columns = await db.rawQuery('PRAGMA table_info(clients)');
-      final hasRemoteId = columns.any((c) => c['name'] == 'remote_id');
-      if (!hasRemoteId) {
+      if (!columns.any((c) => c['name'] == 'remote_id')) {
         await db.execute('ALTER TABLE clients ADD COLUMN remote_id TEXT');
       }
+      await db.execute('DROP INDEX IF EXISTS idx_movements_date');
+      await _createMovementIndexes(db);
     }
+  }
+
+  /// Indexes that let the aggregates of every refresh be answered from the
+  /// index alone, without reading the whole `movements` table (version 5).
+  static Future<void> _createMovementIndexes(Database db) async {
+    // Totals by date range. Also covers what the plain `date` index did.
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_movements_date_totals '
+      'ON movements(date, type, amount)',
+    );
+    // Monthly trend: must match the expression used in `monthlyTrend`.
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_movements_month_totals '
+      'ON movements(substr(date, 1, 7), type, amount)',
+    );
+    // Employee names for the autocomplete and the filters.
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_movements_employee '
+      'ON movements(employee)',
+    );
   }
 
   static Future<void> _onCreate(Database db, int version) async {
@@ -177,9 +206,7 @@ class AppDatabase {
       )
     ''');
 
-    await db.execute(
-      'CREATE INDEX idx_movements_date ON movements(date)',
-    );
+    await _createMovementIndexes(db);
     await db.execute(
       'CREATE INDEX idx_movements_type ON movements(type)',
     );

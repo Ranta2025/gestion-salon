@@ -21,16 +21,77 @@ class AppointmentsController extends ChangeNotifier {
         _movementRepository = movementRepository ?? MovementRepository();
 
   List<Appointment> upcoming = const [];
+
+  static const int pageSize = 50;
+
+  /// Every appointment, newest first, loaded page by page.
   List<Appointment> history = const [];
+  bool hasMoreHistory = false;
   bool loading = true;
+  bool _loadingMore = false;
+  int _request = 0;
 
   Future<void> refresh() async {
+    final request = ++_request;
+    final limit = history.length > pageSize ? history.length : pageSize;
     loading = true;
     notifyListeners();
-    upcoming = await _repository.upcoming();
-    history = await _repository.all();
+    final (next, page) = await (
+      _repository.upcoming(),
+      _repository.all(limit: limit),
+    ).wait;
+    if (request != _request) return;
+    upcoming = next;
+    history = page;
+    hasMoreHistory = page.length == limit;
     loading = false;
     notifyListeners();
+  }
+
+  Future<void> loadMoreHistory() async {
+    if (!hasMoreHistory || loading || _loadingMore) return;
+    _loadingMore = true;
+    final request = _request;
+    try {
+      final page =
+          await _repository.all(limit: pageSize, offset: history.length);
+      if (request != _request) return;
+      history = [...history, ...page];
+      hasMoreHistory = page.length == pageSize;
+      notifyListeners();
+    } finally {
+      _loadingMore = false;
+    }
+  }
+
+  /// Schedules again the reminders of every upcoming appointment, after a
+  /// restore: the reminders of the replaced data are dropped and the
+  /// restored appointments get theirs on this phone.
+  Future<void> rescheduleReminders() async {
+    try {
+      await _notificationService.cancelAllReminders();
+    } catch (_) {
+      // Best-effort, same as every other reminder call in this file.
+    }
+    for (final appointment in await _repository.upcoming()) {
+      int? notificationId;
+      try {
+        notificationId = await _notificationService.scheduleAppointmentReminder(
+          appointmentId: appointment.id!,
+          appointmentAt: appointment.dateTime,
+          clientName: appointment.clientName ?? 'cliente',
+          description: appointment.description,
+        );
+      } catch (_) {
+        // No reminder for this one, but the appointment stays.
+      }
+      if (notificationId != null) {
+        await _repository.update(
+          appointment.copyWith(notificationId: notificationId),
+        );
+      }
+    }
+    await refresh();
   }
 
   Future<int> add(Appointment appointment, {required String clientName}) async {

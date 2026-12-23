@@ -51,7 +51,7 @@ class IncomeExpensePie extends StatelessWidget {
                   : [
                       PieChartSectionData(
                         value: 1,
-                        color: const Color(0xFFEDEAF3),
+                        color: AppColors.field,
                         showTitle: false,
                         radius: size * 0.16,
                       ),

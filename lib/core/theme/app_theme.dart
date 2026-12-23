@@ -1,43 +1,47 @@
 import 'package:flutter/material.dart';
 
-/// Pastel, iOS-inspired design system for Gestión Salón.
+/// Design system for Gestión Salón.
 ///
-/// Palette rationale: mint reads as "money in", coral as "money out",
-/// lavender as the neutral brand accent. All tones stay pastel so the
-/// app feels soft and friendly, like a modern iOS finance app.
+/// Palette rationale: green reads as "money in", red as "money out" and a
+/// petrol blue is the single brand accent. The `*Deep` tones are the ones
+/// used for text and icons and keep at least 4.5:1 contrast on white; the
+/// lighter ones are only for fills (charts, tints).
 class AppColors {
   AppColors._();
 
-  static const Color background = Color(0xFFF7F5FA);
+  static const Color background = Color(0xFFF5F6F5);
   static const Color card = Colors.white;
+  static const Color line = Color(0xFFE3E7E6);
+  static const Color field = Color(0xFFECEFEE);
 
-  static const Color income = Color(0xFF8FDBC4); // pastel mint
-  static const Color incomeDeep = Color(0xFF2F9E7D);
+  static const Color income = Color(0xFF4DB08E);
+  static const Color incomeDeep = Color(0xFF1B7358);
 
-  static const Color expense = Color(0xFFFFB4BC); // pastel coral
-  static const Color expenseDeep = Color(0xFFE2636E);
+  static const Color expense = Color(0xFFE58A84);
+  static const Color expenseDeep = Color(0xFFB23A3F);
 
-  static const Color accent = Color(0xFFC4B5E8); // pastel lavender
-  static const Color accentDeep = Color(0xFF8B7BD8);
+  static const Color accent = Color(0xFFCFE3E6);
+  static const Color accentDeep = Color(0xFF1F5C66);
 
-  static const Color goal = Color(0xFFF6D186); // pastel yellow
-  static const Color info = Color(0xFFA8D8F0); // pastel blue
+  static const Color goal = Color(0xFFE0A93B);
+  static const Color info = Color(0xFF5B9BC4);
+  static const Color infoDeep = Color(0xFF1D5F8A);
 
-  static const Color textPrimary = Color(0xFF3A3740);
-  static const Color textSecondary = Color(0xFF8E8A99);
+  static const Color textPrimary = Color(0xFF1D2426);
+  static const Color textSecondary = Color(0xFF5E696C);
 
   /// Rotation used for "expenses by category" pie sections.
   static const List<Color> categoryPalette = [
-    Color(0xFFFFB4BC),
-    Color(0xFF8FDBC4),
-    Color(0xFFC4B5E8),
-    Color(0xFFF6D186),
-    Color(0xFFA8D8F0),
-    Color(0xFFFFC9A3),
-    Color(0xFFE3B7D9),
-    Color(0xFFB5E8C3),
-    Color(0xFFF4B8C8),
-    Color(0xFFC9C2F0),
+    Color(0xFF1F5C66),
+    Color(0xFFE0A93B),
+    Color(0xFF4DB08E),
+    Color(0xFFE58A84),
+    Color(0xFF5B9BC4),
+    Color(0xFFC77B4A),
+    Color(0xFF8FA6A8),
+    Color(0xFFA9BF5A),
+    Color(0xFF3B8794),
+    Color(0xFFD9C08A),
   ];
 
   static Color categoryColor(int index) =>
@@ -49,6 +53,31 @@ class AppTheme {
 
   static ThemeData get light {
     final base = ThemeData.light(useMaterial3: true);
+    final text = base.textTheme
+        .apply(
+          bodyColor: AppColors.textPrimary,
+          displayColor: AppColors.textPrimary,
+        )
+        .copyWith(
+          headlineSmall: base.textTheme.headlineSmall?.copyWith(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+            color: AppColors.textPrimary,
+          ),
+          titleLarge: base.textTheme.titleLarge?.copyWith(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+            color: AppColors.textPrimary,
+          ),
+          titleMedium: base.textTheme.titleMedium?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+            color: AppColors.textPrimary,
+          ),
+        );
     return base.copyWith(
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: ColorScheme.fromSeed(
@@ -57,39 +86,37 @@ class AppTheme {
         secondary: AppColors.incomeDeep,
         surface: AppColors.card,
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        centerTitle: true,
-        titleTextStyle: TextStyle(
-          color: AppColors.textPrimary,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
-        ),
-        iconTheme: IconThemeData(color: AppColors.textPrimary),
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: text.titleLarge,
+        iconTheme: const IconThemeData(color: AppColors.textPrimary),
       ),
       cardTheme: CardThemeData(
         color: AppColors.card,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         margin: EdgeInsets.zero,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFFF0EDF7),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        fillColor: AppColors.field,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: AppColors.accentDeep, width: 1.4),
         ),
         hintStyle: const TextStyle(color: AppColors.textSecondary),
@@ -101,13 +128,9 @@ class AppTheme {
           foregroundColor: Colors.white,
           minimumSize: const Size.fromHeight(52),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.2,
-          ),
+          textStyle: text.titleMedium,
         ),
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
@@ -115,52 +138,33 @@ class AppTheme {
         selectedItemColor: AppColors.accentDeep,
         unselectedItemColor: AppColors.textSecondary,
         type: BottomNavigationBarType.fixed,
-        elevation: 8,
-        selectedLabelStyle:
-            TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+        elevation: 0,
+        selectedLabelStyle: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
         unselectedLabelStyle: TextStyle(fontSize: 11),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: AppColors.accentDeep,
         foregroundColor: Colors.white,
-        shape: CircleBorder(),
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
       ),
       chipTheme: base.chipTheme.copyWith(
-        backgroundColor: const Color(0xFFF0EDF7),
+        backgroundColor: AppColors.field,
         selectedColor: AppColors.accent,
-        labelStyle: const TextStyle(color: AppColors.textPrimary),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        labelStyle: text.labelLarge,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         side: BorderSide.none,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
-      textTheme: base.textTheme
-          .apply(
-            bodyColor: AppColors.textPrimary,
-            displayColor: AppColors.textPrimary,
-          )
-          .copyWith(
-            headlineSmall: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.5,
-              color: AppColors.textPrimary,
-            ),
-            titleLarge: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.4,
-              color: AppColors.textPrimary,
-            ),
-            titleMedium: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.2,
-              color: AppColors.textPrimary,
-            ),
-          ),
+      textTheme: text,
     );
   }
 }

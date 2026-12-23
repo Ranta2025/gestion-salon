@@ -293,7 +293,7 @@ class _PickerTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFFF0EDF7),
+          color: AppColors.field,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(

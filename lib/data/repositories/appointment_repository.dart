@@ -58,10 +58,13 @@ class AppointmentRepository {
   }
 
   /// Every appointment regardless of status or date, newest first — feeds
-  /// the full history view.
-  Future<List<Appointment>> all() async {
+  /// the full history view, one page at a time when [limit] is given.
+  Future<List<Appointment>> all({int? limit, int offset = 0}) async {
     final db = await AppDatabase.database;
-    final rows = await db.rawQuery('$_select ORDER BY a.date_time DESC');
+    final page = limit == null ? '' : ' LIMIT $limit OFFSET $offset';
+    final rows = await db.rawQuery(
+      '$_select ORDER BY a.date_time DESC, a.id DESC$page',
+    );
     return rows.map(Appointment.fromMap).toList();
   }
 }
