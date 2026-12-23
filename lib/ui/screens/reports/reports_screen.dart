@@ -170,16 +170,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     children: [
                       Text(
                         _periodLabel,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
+                          color: context.colors.textSecondary,
                         ),
                       ),
                       RepaintBoundary(
                         key: _pieKey,
                         child: Container(
-                          color: AppColors.card,
+                          color: context.colors.card,
                           padding: const EdgeInsets.all(8),
                           child: IncomeExpensePie(
                             income: _totals.income,
@@ -214,12 +214,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ],
                 ),
                 if (_exporting)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 12),
                     child: Text(
                       'Preparando el archivo…',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(color: context.colors.textSecondary),
                     ),
                   ),
                 const SizedBox(height: 12),
@@ -232,7 +232,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       RepaintBoundary(
                         key: _trendKey,
                         child: Container(
-                          color: AppColors.card,
+                          color: context.colors.card,
                           child: TrendChart(points: _trend),
                         ),
                       ),
@@ -280,9 +280,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
               child: Text(
                 'Mostrando $_previewRows de ${_movements.length}. '
                 'El PDF y el CSV incluyen todos.',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.textSecondary,
+                  color: context.colors.textSecondary,
                 ),
               ),
             ),
@@ -300,7 +300,7 @@ class _ReportRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color =
-        movement.isIncome ? AppColors.incomeDeep : AppColors.expenseDeep;
+        movement.isIncome ? context.colors.incomeDeep : context.colors.expenseDeep;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -310,9 +310,9 @@ class _ReportRow extends StatelessWidget {
             child: Text(
               '${DateHelpers.humanShort(movement.date)} '
               '${DateHelpers.humanTime(movement.date)}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: AppColors.textSecondary,
+                color: context.colors.textSecondary,
               ),
             ),
           ),

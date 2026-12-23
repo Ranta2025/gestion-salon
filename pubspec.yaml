@@ -83,6 +83,7 @@ flutter:
   #   - images/a_dot_ham.jpeg
   assets:
     - assets/icon/splash_mark.png
+    - assets/icon/pastel/splash_mark.png
     - assets/fonts/
 
   # An image asset can refer to one or more resolution-specific "variants", see

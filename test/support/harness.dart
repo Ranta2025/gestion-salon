@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gestion_salon/app.dart';
 import 'package:gestion_salon/data/db/app_database.dart';
 import 'package:gestion_salon/services/backup_service.dart';
+import 'package:gestion_salon/services/brand_icon.dart';
 import 'package:gestion_salon/services/notification_service.dart';
 import 'package:gestion_salon/services/updater.dart';
 import 'package:gestion_salon/state/appointments_controller.dart';
@@ -32,6 +33,12 @@ class SilentNotifications extends NotificationService {
   Future<void> cancelReminder(int notificationId) async {}
 }
 
+/// A launcher icon without the platform channel.
+class SilentBrandIcon extends BrandIcon {
+  @override
+  Future<void> apply(String paletteId) async {}
+}
+
 /// Opens an in-memory database with the production schema and injects it.
 Future<Database> openTestDatabase() async {
   sqfliteFfiInit();
@@ -50,7 +57,10 @@ Future<Database> openTestDatabase() async {
 /// The whole app over an in-memory database.
 class AppHarness {
   AppHarness._(BackupService? backup, Updater? updater)
-      : settings = SettingsController(backup: backup),
+      : settings = SettingsController(
+          backup: backup,
+          brandIcon: SilentBrandIcon(),
+        ),
         updates = UpdateController(updater ?? PlatformUpdater()),
         dashboard = DashboardController(),
         movements = MovementsController(),

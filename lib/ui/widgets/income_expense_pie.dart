@@ -37,13 +37,13 @@ class IncomeExpensePie extends StatelessWidget {
                   ? [
                       PieChartSectionData(
                         value: income,
-                        color: AppColors.income,
+                        color: context.colors.income,
                         showTitle: false,
                         radius: size * 0.16,
                       ),
                       PieChartSectionData(
                         value: expense,
-                        color: AppColors.expense,
+                        color: context.colors.expense,
                         showTitle: false,
                         radius: size * 0.16,
                       ),
@@ -51,7 +51,7 @@ class IncomeExpensePie extends StatelessWidget {
                   : [
                       PieChartSectionData(
                         value: 1,
-                        color: AppColors.field,
+                        color: context.colors.field,
                         showTitle: false,
                         radius: size * 0.16,
                       ),
@@ -66,10 +66,10 @@ class IncomeExpensePie extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  Text(
                     'Balance',
                     style: TextStyle(
-                      color: AppColors.textSecondary,
+                      color: context.colors.textSecondary,
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
@@ -81,8 +81,8 @@ class IncomeExpensePie extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.5,
                       color: net >= 0
-                          ? AppColors.incomeDeep
-                          : AppColors.expenseDeep,
+                          ? context.colors.incomeDeep
+                          : context.colors.expenseDeep,
                     ),
                   ),
                 ],

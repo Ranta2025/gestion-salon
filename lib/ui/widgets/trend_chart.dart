@@ -15,12 +15,12 @@ class TrendChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (points.length < 2) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
         child: Text(
           'Registrá movimientos para ver la tendencia',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: context.colors.textSecondary),
         ),
       );
     }
@@ -81,9 +81,9 @@ class TrendChart extends StatelessWidget {
                       DateHelpers.monthLabel(points[i].month)
                           .split(' ')
                           .first,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
-                        color: AppColors.textSecondary,
+                        color: context.colors.textSecondary,
                       ),
                     ),
                   );
@@ -92,8 +92,8 @@ class TrendChart extends StatelessWidget {
             ),
           ),
           lineBarsData: [
-            line(points.map((p) => p.income).toList(), AppColors.incomeDeep),
-            line(points.map((p) => p.expense).toList(), AppColors.expenseDeep),
+            line(points.map((p) => p.income).toList(), context.colors.incomeDeep),
+            line(points.map((p) => p.expense).toList(), context.colors.expenseDeep),
           ],
         ),
       ),
@@ -103,12 +103,12 @@ class TrendChart extends StatelessWidget {
       children: [
         chart,
         const SizedBox(height: 8),
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _LegendDot(color: AppColors.incomeDeep, label: 'Ingresos'),
+            _LegendDot(color: context.colors.incomeDeep, label: 'Ingresos'),
             SizedBox(width: 16),
-            _LegendDot(color: AppColors.expenseDeep, label: 'Gastos'),
+            _LegendDot(color: context.colors.expenseDeep, label: 'Gastos'),
           ],
         ),
       ],
@@ -134,7 +134,7 @@ class _LegendDot extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           label,
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
         ),
       ],
     );

@@ -16,19 +16,17 @@ class IosCard extends StatelessWidget {
     this.onTap,
   });
 
-  static final _shape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(16),
-    side: const BorderSide(color: AppColors.line),
-  );
-
   @override
   Widget build(BuildContext context) {
     final content = Padding(padding: padding, child: child);
     return SizedBox(
       width: double.infinity,
       child: Material(
-        color: AppColors.card,
-        shape: _shape,
+        color: context.colors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: context.colors.line),
+        ),
         clipBehavior: Clip.antiAlias,
         child: onTap == null ? content : InkWell(onTap: onTap, child: content),
       ),

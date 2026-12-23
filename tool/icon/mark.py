@@ -16,8 +16,8 @@ def mark(uid, white='#FFFFFF', gold='#E8B650', angle=22):
       f'<mask id="t{uid}" maskUnits="userSpaceOnUse" {box}><rect {box} fill="white"/>{hole}</mask>'
       f'<g mask="url(#u{uid})">{half(-1,white,angle)}</g><g mask="url(#t{uid})">{half(1,white,angle)}</g>'
       f'<circle r="32" cy="4" fill="{gold}"/>')
-def gradient(uid):
-    return (f'<defs><linearGradient id="g{uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2C7682"/>'
-            f'<stop offset="1" stop-color="#174850"/></linearGradient></defs><rect width="1024" height="1024" fill="url(#g{uid})"/>')
+def gradient(uid, start='#2C7682', end='#174850'):
+    return (f'<defs><linearGradient id="g{uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{start}"/>'
+            f'<stop offset="1" stop-color="{end}"/></linearGradient></defs><rect width="1024" height="1024" fill="url(#g{uid})"/>')
 def place(uid, scale, white='#FFFFFF', gold='#E8B650'):
     return f'<g transform="translate(512,512) scale({scale})">{mark(uid,white,gold)}</g>'

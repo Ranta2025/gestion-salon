@@ -120,7 +120,7 @@ class MovementsScreen extends StatelessWidget {
           alignment: Alignment.centerRight,
           padding: const EdgeInsets.only(right: 20),
           decoration: BoxDecoration(
-            color: AppColors.expenseDeep,
+            color: context.colors.expenseDeep,
             borderRadius: BorderRadius.circular(20),
           ),
           child: const Icon(Icons.delete_outline, color: Colors.white),
@@ -154,10 +154,10 @@ class DayHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
       child: Text(
         DateHelpers.relativeDay(date),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,
-          color: AppColors.textSecondary,
+          color: context.colors.textSecondary,
         ),
       ),
     );

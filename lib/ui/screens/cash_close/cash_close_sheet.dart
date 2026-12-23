@@ -100,20 +100,20 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
             _SummaryRow(
               label: 'Ingresos',
               value: totals.income,
-              color: AppColors.incomeDeep,
+              color: context.colors.incomeDeep,
             ),
             _SummaryRow(
               label: 'Gastos',
               value: totals.expense,
-              color: AppColors.expenseDeep,
+              color: context.colors.expenseDeep,
             ),
             const Divider(height: 24),
             _SummaryRow(
               label: 'Balance neto',
               value: totals.net,
               color: totals.net >= 0
-                  ? AppColors.incomeDeep
-                  : AppColors.expenseDeep,
+                  ? context.colors.incomeDeep
+                  : context.colors.expenseDeep,
               emphasized: true,
             ),
             const SizedBox(height: 12),
@@ -125,11 +125,11 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
               ),
             ),
             if (_failed)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 12),
                 child: Text(
                   'No se pudo cerrar la caja. Intentá de nuevo.',
-                  style: TextStyle(color: AppColors.expenseDeep),
+                  style: TextStyle(color: context.colors.expenseDeep),
                 ),
               ),
             const SizedBox(height: 16),

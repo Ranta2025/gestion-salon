@@ -14,28 +14,34 @@ class TotalsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        _cell('Ingresos', totals.income, AppColors.incomeDeep),
+        _cell(context, 'Ingresos', totals.income, context.colors.incomeDeep),
         const SizedBox(width: 12),
-        _cell('Gastos', totals.expense, AppColors.expenseDeep),
+        _cell(context, 'Gastos', totals.expense, context.colors.expenseDeep),
         const SizedBox(width: 12),
         _cell(
+          context,
           'Neto',
           totals.net,
-          totals.net >= 0 ? AppColors.incomeDeep : AppColors.expenseDeep,
+          totals.net >= 0 ? context.colors.incomeDeep : context.colors.expenseDeep,
         ),
       ],
     );
   }
 
-  Widget _cell(String label, double value, Color color) {
+  Widget _cell(
+    BuildContext context,
+    String label,
+    double value,
+    Color color,
+  ) {
     return Expanded(
       child: Column(
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: AppColors.textSecondary,
+              color: context.colors.textSecondary,
               fontWeight: FontWeight.w600,
             ),
           ),

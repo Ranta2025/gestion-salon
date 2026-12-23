@@ -16,6 +16,7 @@ import '../../widgets/section_title.dart';
 import '../cash_close/cash_close_history_screen.dart';
 import '../catalogs/catalogs_screen.dart';
 import 'goal_dialog.dart';
+import 'palette_picker.dart';
 import 'update_card.dart';
 
 /// Settings: currency, monthly goal, catalogs, cash-close history and local
@@ -124,18 +125,31 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
+          const SectionTitle('Apariencia'),
+          const SizedBox(height: 8),
+          const PalettePicker(),
+          const SizedBox(height: 8),
+          Text(
+            'El ícono de la app cambia al salir. En algunos teléfonos se mueve '
+            'de lugar en la pantalla de inicio.',
+            style: TextStyle(
+              fontSize: 12,
+              color: context.colors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 20),
           const SectionTitle('Respaldo de datos'),
           const SizedBox(height: 8),
           IosCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'Un archivo con todos tus datos. Guardalo fuera del teléfono '
                   '(Drive, WhatsApp, PC) y restauralo si cambiás de equipo.',
                   style: TextStyle(
                     fontSize: 13,
-                    color: AppColors.textSecondary,
+                    color: context.colors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -164,11 +178,11 @@ class SettingsScreen extends StatelessWidget {
             UpdateCard(),
           ],
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'La app funciona sin internet: tus datos se guardan solo en este '
             'teléfono. Solo se conecta si buscás una actualización.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
           ),
         ],
       ),
@@ -198,9 +212,9 @@ class _SettingTile extends StatelessWidget {
           ? null
           : Text(
               value!,
-              style: const TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: context.colors.textSecondary),
             ),
-      trailing: const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+      trailing: Icon(Icons.chevron_right, color: context.colors.textSecondary),
       onTap: onTap,
     );
   }

@@ -41,7 +41,7 @@ Future<void> main() async {
     appointments: appointments,
   );
 
-  await SplashScreen.preload();
+  await SplashScreen.preload(settings.palette);
   runApp(
     GestionSalonApp(
       settings: settings,

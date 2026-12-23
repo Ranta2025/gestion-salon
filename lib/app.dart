@@ -55,18 +55,23 @@ class GestionSalonApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: appointments),
         ChangeNotifierProvider.value(value: updates),
       ],
-      child: MaterialApp(
-        title: 'Gestión Salón',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        locale: const Locale('es'),
-        supportedLocales: const [Locale('es'), Locale('en')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        home: const SplashGate(),
+      // Listens to the settings: they hold the chosen palette.
+      child: ListenableBuilder(
+        listenable: settings,
+        builder: (_, home) => MaterialApp(
+          title: 'Gestión Salón',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.of(settings.palette),
+          locale: const Locale('es'),
+          supportedLocales: const [Locale('es'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: home,
+        ),
+        child: const SplashGate(),
       ),
     );
   }

@@ -12,8 +12,13 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
-/** Bridges the in-app updater (lib/services/updater.dart). */
-class MainActivity : FlutterActivity() {
+/**
+ * The only activity. The launcher opens it through one of the aliases of the
+ * manifest. Bridges the in-app updater (lib/services/updater.dart) and the icon.
+ */
+class AppActivity : FlutterActivity() {
+    private val brandIcon by lazy { BrandIcon(this) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The Flutter splash starts with the same picture: without the exit
@@ -23,8 +28,23 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        brandIcon.applyPending()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestion_salon/brand")
+            .setMethodCallHandler { call, result ->
+                val id = call.argument<String>("id")
+                if (call.method == "setBrand" && id != null) {
+                    brandIcon.set(id)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestion_salon/updater")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

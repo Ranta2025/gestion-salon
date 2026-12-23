@@ -44,7 +44,7 @@ class _UpdateCardState extends State<UpdateCard> {
       label = 'Buscar actualizaciones';
     }
 
-    const secondary = TextStyle(fontSize: 13, color: AppColors.textSecondary);
+    final secondary = TextStyle(fontSize: 13, color: context.colors.textSecondary);
     return IosCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -57,9 +57,9 @@ class _UpdateCardState extends State<UpdateCard> {
             const SizedBox(height: 8),
             Text(
               'Hay una versión nueva: ${available.versionName}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: AppColors.accentDeep,
+                color: context.colors.accentDeep,
               ),
             ),
             if (available.notes.isNotEmpty) ...[

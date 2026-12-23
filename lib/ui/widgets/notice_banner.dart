@@ -23,23 +23,23 @@ class NoticeBanner extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
       constraints: const BoxConstraints(minHeight: 48),
       decoration: BoxDecoration(
-        color: AppColors.goal.withValues(alpha: 0.2),
+        color: context.colors.goal.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.goalDeep),
+          Icon(icon, size: 20, color: context.colors.goalDeep),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(fontSize: 13, color: AppColors.goalDeep),
+              style: TextStyle(fontSize: 13, color: context.colors.goalDeep),
             ),
           ),
           if (onAction != null)
             TextButton(
               onPressed: onAction,
-              style: TextButton.styleFrom(foregroundColor: AppColors.goalDeep),
+              style: TextButton.styleFrom(foregroundColor: context.colors.goalDeep),
               child: Text(actionLabel!),
             ),
         ],

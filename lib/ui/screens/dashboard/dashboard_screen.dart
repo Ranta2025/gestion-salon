@@ -164,11 +164,11 @@ class _NextAppointment extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Próxima cita',
                   style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: context.colors.textSecondary,
                   ),
                 ),
                 Text(
@@ -186,17 +186,17 @@ class _NextAppointment extends StatelessWidget {
             children: [
               Text(
                 DateHelpers.humanTime(appointment.dateTime),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.accentDeep,
+                  color: context.colors.accentDeep,
                 ),
               ),
               Text(
                 DateHelpers.relativeDay(appointment.dateTime),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.textSecondary,
+                  color: context.colors.textSecondary,
                 ),
               ),
             ],
@@ -221,10 +221,10 @@ class _CashCloseCard extends StatelessWidget {
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: AppColors.goal.withValues(alpha: 0.2),
+            backgroundColor: context.colors.goal.withValues(alpha: 0.2),
             child: Icon(
               close == null ? Icons.lock_open_outlined : Icons.lock_outline,
-              color: AppColors.goalDeep,
+              color: context.colors.goalDeep,
               size: 20,
             ),
           ),
@@ -242,9 +242,9 @@ class _CashCloseCard extends StatelessWidget {
                       ? 'Todavía está abierta'
                       : 'A las ${DateHelpers.humanTime(close.closedAt)} · '
                           'tocá para actualizar',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: context.colors.textSecondary,
                   ),
                 ),
               ],
@@ -252,7 +252,7 @@ class _CashCloseCard extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'Historial de cierres',
-            icon: const Icon(Icons.history, color: AppColors.textSecondary),
+            icon: Icon(Icons.history, color: context.colors.textSecondary),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const CashCloseHistoryScreen(),

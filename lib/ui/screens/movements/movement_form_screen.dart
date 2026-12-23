@@ -237,11 +237,11 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
           onChanged: (date) => setState(() => _date = date),
         ),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'Método de pago',
           style: TextStyle(
             fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+            color: context.colors.textSecondary,
           ),
         ),
         const SizedBox(height: 4),

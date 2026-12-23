@@ -71,26 +71,26 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     _AppointmentAction.complete,
                     Icons.check_circle_outline,
                     'Cobrar y marcar como realizada',
-                    AppColors.incomeDeep,
+                    context.colors.incomeDeep,
                   ),
                   tile(
                     _AppointmentAction.edit,
                     Icons.edit_outlined,
                     'Editar cita',
-                    AppColors.accentDeep,
+                    context.colors.accentDeep,
                   ),
                   tile(
                     _AppointmentAction.cancel,
                     Icons.event_busy_outlined,
                     'Cancelar cita',
-                    AppColors.expenseDeep,
+                    context.colors.expenseDeep,
                   ),
                 ],
                 tile(
                   _AppointmentAction.delete,
                   Icons.delete_outline,
                   'Eliminar',
-                  AppColors.textSecondary,
+                  context.colors.textSecondary,
                 ),
               ],
             ),
@@ -272,10 +272,10 @@ class _AppointmentCard extends StatelessWidget {
         children: [
           Text(
             DateHelpers.humanTime(appointment.dateTime),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: AppColors.accentDeep,
+              color: context.colors.accentDeep,
             ),
           ),
           const SizedBox(width: 16),
@@ -297,20 +297,20 @@ class _AppointmentCard extends StatelessWidget {
                     description,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
-                      color: AppColors.textSecondary,
+                      color: context.colors.textSecondary,
                     ),
                   ),
                 if (overdue)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 4),
                     child: Text(
                       'Ya pasó: cobrala o cancelala',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.expenseDeep,
+                        color: context.colors.expenseDeep,
                       ),
                     ),
                   ),
@@ -321,13 +321,13 @@ class _AppointmentCard extends StatelessWidget {
           switch (appointment.status) {
             AppointmentStatus.scheduled =>
               TextButton(onPressed: onCharge, child: const Text('Cobrar')),
-            AppointmentStatus.completed => const _StatusBadge(
+            AppointmentStatus.completed => _StatusBadge(
                 label: 'Realizada',
-                color: AppColors.incomeDeep,
+                color: context.colors.incomeDeep,
               ),
-            AppointmentStatus.cancelled => const _StatusBadge(
+            AppointmentStatus.cancelled => _StatusBadge(
                 label: 'Cancelada',
-                color: AppColors.expenseDeep,
+                color: context.colors.expenseDeep,
               ),
           },
         ],

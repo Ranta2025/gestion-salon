@@ -215,7 +215,7 @@ class _MenuChip<T extends Object> extends StatelessWidget {
       ],
       child: Chip(
         avatar: icon == null ? null : Icon(icon, size: 16),
-        backgroundColor: active ? AppColors.accent : null,
+        backgroundColor: active ? context.colors.accent : null,
         label: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
