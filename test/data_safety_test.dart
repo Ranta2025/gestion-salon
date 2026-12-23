@@ -71,10 +71,12 @@ void main() {
       (old['tables'] as Map).remove('appointments');
       (old['tables'] as Map)['clients'] = [
         {'id': 1, 'name': 'Bea', 'created_at': '2025-01-01 00:00:00'},
-        {'id': 2, 'name': 'Ana', 'created_at': '2025-02-01 00:00:00'},
+        {'id': 2, 'name': 'Ana', 'created_at': '2026-01-01 00:00:00'},
       ];
       final ana = await addClient('Ana'); // id 1, Bea's id in the file
-      final caro = await addClient('Caro'); // id 2, not in the file
+      final caro = await clients.insert(
+        Client(name: 'Caro', createdAt: DateTime(2026, 3)),
+      ); // id 2, not in the file
       await addAppointment(ana);
       await addAppointment(caro);
 
@@ -144,6 +146,20 @@ void main() {
         (await appointments.all()).map((a) => a.clientId),
         unorderedEquals([first + 10, second + 10]),
       );
+    });
+
+    test('a namesake without phone added later is another person', () async {
+      final old = jsonDecode(await backup.buildBackup()) as Map;
+      final tables = old['tables'] as Map..remove('appointments');
+      tables['clients'] = [
+        {'id': 5, 'name': 'Ana', 'created_at': '2025-01-01 00:00:00'},
+      ];
+      await addAppointment(await addClient('Ana'));
+
+      await backup.restoreBackup(jsonEncode(old));
+
+      expect(await clients.search(''), hasLength(2));
+      expect((await appointments.all()).single.clientId, isNot(5));
     });
 
     test('a file with unreadable or repeated rows changes nothing', () async {

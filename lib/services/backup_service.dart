@@ -16,6 +16,10 @@ class BackupService {
   static const String format = 'gestion-salon-backup';
   static const int backupVersion = 1;
 
+  /// Primary result codes of SQLite.
+  static const int _sqliteError = 1;
+  static const int _sqliteConstraint = 19;
+
   /// Parents first: rows are inserted in this order and deleted in reverse.
   static const List<String> _tables = [
     'clients',
@@ -144,9 +148,11 @@ class BackupService {
 
     try {
       await _replaceData(parsed);
-    } on DatabaseException {
-      // Broke a rule of the schema (repeated id, unknown column…): the
-      // transaction was rolled back.
+    } on DatabaseException catch (e) {
+      // Rolled back. Only a row that breaks the schema (repeated id, unknown
+      // column…) is the file's fault; a full disk, for example, is not.
+      final code = (e.getResultCode() ?? 0) & 0xff;
+      if (code != _sqliteError && code != _sqliteConstraint) rethrow;
       throw const FormatException('El respaldo tiene datos dañados');
     }
 
@@ -243,7 +249,10 @@ class BackupService {
         idWhere(
           (row) =>
               sameName(row) &&
-              row['phone'] == client['phone'] &&
+              // Without a phone, only the moment they were added can tell two
+              // namesakes apart.
+              (row['created_at'] == client['created_at'] ||
+                  client['phone'] != null && row['phone'] == client['phone']) &&
               mayBeSame(row),
         ) ??
         // Renamed after the backup.
