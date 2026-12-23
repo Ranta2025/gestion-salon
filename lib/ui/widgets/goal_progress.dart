@@ -51,7 +51,7 @@ class GoalProgress extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              reached ? '¡Meta alcanzada! 🎉' : 'Meta del mes',
+              reached ? '¡Meta alcanzada!' : 'Meta del mes',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             Text(
@@ -70,7 +70,7 @@ class GoalProgress extends StatelessWidget {
           child: LinearProgressIndicator(
             value: progress,
             minHeight: 10,
-            backgroundColor: const Color(0xFFF0EDF7),
+            backgroundColor: AppColors.field,
             valueColor: const AlwaysStoppedAnimation(AppColors.goal),
           ),
         ),

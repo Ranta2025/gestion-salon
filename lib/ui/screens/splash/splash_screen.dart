@@ -5,8 +5,8 @@ import '../home_shell.dart';
 
 /// Branded splash screen shown right after the native (OS-level) splash
 /// hands off to the Flutter engine. Purely a branding beat: shows the app
-/// icon and an indeterminate loading indicator for a tasteful minimum
-/// duration, then navigates to [HomeShell].
+/// icon and an indeterminate loading indicator for just under a
+/// second, then navigates to [HomeShell].
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -18,7 +18,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 2200), () {
+    Future.delayed(const Duration(milliseconds: 900), () {
       if (!mounted) return;
       Navigator.of(
         context,

@@ -86,6 +86,8 @@ class ExportService {
 
     doc.addPage(
       pw.MultiPage(
+        // The default of 20 pages made any report over ~700 movements fail.
+        maxPages: 2000,
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
         build: (context) => [

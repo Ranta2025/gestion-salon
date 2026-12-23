@@ -30,8 +30,8 @@ y metas mensuales. Funciona **100 % offline** en Android y iOS.
 - **Metas mensuales**: objetivo de ingreso mensual con barra de progreso en el
   dashboard.
 - **Backup y restore**: exportación de todo a un JSON y restauración offline
-  (clientes, servicios, categorías, movimientos, cierres y metas, con ids
-  preservados). La restauración valida formato/versión y no toca los datos si
+  (clientes, servicios, categorías, movimientos, cierres, metas y citas, con
+  ids preservados). La restauración valida formato/versión y no toca los datos si
   el archivo es inválido.
 
 ## Stack técnico
@@ -75,7 +75,7 @@ ui/screens + ui/widgets → state (controllers) → data/repositories → data/d
 lib/
   app.dart                  # Composition root (providers + MaterialApp)
   main.dart                 # Bootstrap: intl es, settings, notificaciones, controllers
-  core/theme/app_theme.dart # AppColors / AppTheme (paleta pastel, sin hardcodear)
+  core/theme/app_theme.dart # AppColors / AppTheme (paleta petróleo, sin hardcodear)
   core/utils/               # date_helpers, formatters, labels
   data/db/app_database.dart # Esquema SQLite + migraciones
   data/models/models.dart   # Modelos inmutables
@@ -89,6 +89,7 @@ test/
   repository_test.dart           # Repositorios contra SQLite en memoria (sqflite_common_ffi)
   appointments_controller_test.dart
   notification_service_test.dart
+  performance_and_backup_test.dart # Paginado, totales, respaldo, PDF grande, migración v4
 ```
 
 ## Requisitos
@@ -130,6 +131,11 @@ flutter build apk --release        # Android
 flutter build appbundle --release  # Android (Play Store)
 flutter build ipa --release        # iOS
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) analiza, testea y compila la APK en
+cada pull request; queda como artefacto `gestion-salon-apk`. Va firmada con una
+clave de depuración, así que sirve para probar la app y no para actualizar una
+ya instalada.
 
 ## Convenciones
 

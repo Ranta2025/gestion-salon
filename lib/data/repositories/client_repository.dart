@@ -25,13 +25,16 @@ class ClientRepository {
     final db = await AppDatabase.database;
     // Movements keep their client_id; joins degrade to null gracefully,
     // but we clear the link explicitly to avoid phantom references.
-    await db.update(
-      'movements',
-      {'client_id': null},
-      where: 'client_id = ?',
-      whereArgs: [id],
-    );
-    await db.delete('clients', where: 'id = ?', whereArgs: [id]);
+    // Both writes commit together, so a failure never leaves half of it.
+    await db.transaction((txn) async {
+      await txn.update(
+        'movements',
+        {'client_id': null},
+        where: 'client_id = ?',
+        whereArgs: [id],
+      );
+      await txn.delete('clients', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
   Future<Client?> byId(int id) async {
