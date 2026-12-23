@@ -3,7 +3,7 @@
 #   1. Bump `version:` in pubspec.yaml (e.g. 1.3.0+5001; the +N code must grow).
 #   2. Commit it and push: the release tags that exact commit.
 #   3. tool/release.sh "Qué cambió en esta versión"
-# Needs android/key.properties, JAVA_HOME and `gh` logged in.
+# Needs android/key.properties, JAVA_HOME, Go, the NDK and `gh` logged in.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="${JAVA_HOME:+$JAVA_HOME/bin:}$PATH" # apksigner runs `java`
@@ -40,6 +40,9 @@ fi
 
 flutter analyze --no-fatal-infos
 flutter test
+# Always from source: the compiled library is not part of the commit.
+(cd native/whatsapp && go vet . && go test .)
+native/whatsapp/build.sh android/arm64 android/arm
 
 flutter build apk --release --target-platform android-arm,android-arm64 \
   --android-project-arg armOnly=true
