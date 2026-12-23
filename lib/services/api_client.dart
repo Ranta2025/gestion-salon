@@ -109,7 +109,9 @@ class ApiClient {
       throw ApiUnauthorized();
     }
     if (response.statusCode >= 400) {
-      final message = map['error'] as String? ?? 'Error ${response.statusCode}';
+      final error = map['error'];
+      final message =
+          error is String ? error : 'Error ${response.statusCode}';
       throw ApiException(message, statusCode: response.statusCode);
     }
     return map;
@@ -132,6 +134,7 @@ class ApiClient {
     if (body.isEmpty) return const {};
     try {
       final decoded = jsonDecode(body);
+      if (decoded is List) return {'items': decoded};
       return decoded is Map<String, dynamic> ? decoded : const {};
     } on FormatException {
       return const {};

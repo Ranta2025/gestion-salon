@@ -50,16 +50,40 @@ void main() {
       expect(session.error, contains('conexión'));
     });
 
-    test('un login válido guarda el token y queda con sesión', () async {
-      final session = controllerWith(
-        (_) async => http.Response('{"token":"tok-123"}', 200),
-      );
+    test('un login válido guarda el token y resuelve el salón', () async {
+      final session = controllerWith((request) async {
+        if (request.url.path.endsWith('/auth/login')) {
+          return http.Response('{"token":"tok-123"}', 200);
+        }
+        // /me: la cuenta tiene un salón.
+        return http.Response(
+          '{"user":{"id":"u1"},"salons":[{"id":"s-aurelia","name":"Aurelia"}]}',
+          200,
+        );
+      });
 
       final ok = await session.signIn('dueno@salon.local', 'SalonDemo2026!');
 
       expect(ok, isTrue);
       expect(session.isSignedIn, isTrue);
+      expect(session.salonId, 's-aurelia');
       expect(session.error, isNull);
+    });
+
+    test('una cuenta sin salón no queda a medio loguear', () async {
+      final session = controllerWith((request) async {
+        if (request.url.path.endsWith('/auth/login')) {
+          return http.Response('{"token":"tok-123"}', 200);
+        }
+        return http.Response('{"user":{"id":"u1"},"salons":[]}', 200);
+      });
+
+      final ok = await session.signIn('dueno@salon.local', 'x');
+
+      // Con token pero sin salón la app pasaría el gate y no podría leer nada.
+      expect(ok, isFalse);
+      expect(session.isSignedIn, isFalse);
+      expect(session.error, contains('salón'));
     });
 
     test('el token sobrevive a un restore', () async {

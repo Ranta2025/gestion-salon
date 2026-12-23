@@ -21,6 +21,15 @@ class SessionController extends ChangeNotifier {
 
   bool get isSignedIn => _session.isSignedIn;
 
+  /// Salón con el que se trabaja; null mientras no se resolvió.
+  String? get salonId => _session.salonId;
+
+  /// El cliente HTTP de la sesión, para que los repositorios remotos lo usen.
+  ApiClient get api => _session.api;
+
+  /// Completa el salón de una sesión que ya tenía token (ver SessionService).
+  Future<void> ensureSalon() => _session.ensureSalon();
+
   /// Al arrancar: recupera token y el último correo. No llama al servidor.
   Future<void> restore() async {
     await _session.restore();
