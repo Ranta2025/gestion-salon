@@ -34,7 +34,9 @@ class WhatsAppController extends ChangeNotifier {
     ReminderRepository? repository,
   })  : _preferences = preferences ?? WhatsAppPreferences(),
         _repository = repository ?? ReminderRepository() {
-    _gateway.onChanged(() => unawaited(refresh()));
+    // Only to show it: what is left already has its next attempt scheduled, and
+    // asking for another one now would skip that wait, over and over.
+    _gateway.onChanged(() => unawaited(refresh(send: false)));
   }
 
   /// Only Android lets an app wake up on its own to send.
@@ -58,13 +60,14 @@ class WhatsAppController extends ChangeNotifier {
 
   /// Reads everything and sends what is overdue. For the start of the app and
   /// every time it comes back to the screen.
-  Future<void> refresh() async {
+  Future<void> refresh({bool send = true}) async {
     if (!supported) return;
     template = await _preferences.template();
     try {
       final account = await _gateway.linkedPhone();
       if (account != null && await _preferences.phone() == null && !busy) {
         // It was linked, but the app died before writing it down.
+        await _repository.skipOverdue(DateTime.now());
         await _preferences.setPhone(cubanDigits(account) ?? account);
       }
       linked = account != null;
@@ -72,19 +75,21 @@ class WhatsAppController extends ChangeNotifier {
       linked = false;
     }
     phone = await _preferences.phone();
-    await sync();
+    await sync(send: send);
   }
 
   /// Brings the alarm and the state of each reminder up to date with the
-  /// appointments.
-  Future<void> sync() async {
+  /// appointments, and unless [send] is false sends what is overdue.
+  Future<void> sync({bool send = true}) async {
     if (!supported) return;
     final now = DateTime.now();
     _reminders = await _repository.current();
     if (phone != null) {
       await _gateway.scheduleNext(await _repository.nextTime(now));
       final due = await _repository.due(now);
-      if (linked && due.any((a) => cubanDigits(a.clientPhone) != null)) {
+      if (send &&
+          linked &&
+          due.any((a) => cubanDigits(a.clientPhone) != null)) {
         await _gateway.sendNow();
       }
     }
@@ -101,9 +106,10 @@ class WhatsAppController extends ChangeNotifier {
       code = await _gateway.requestCode('$countryCode$digits');
       notifyListeners();
       await _gateway.waitLinked();
-      await _preferences.setPhone(digits);
-      // Reminders whose time passed before linking are not sent now.
+      // Reminders whose time passed before linking are not sent now. First,
+      // because with the number written they can go out at any moment.
       await _repository.skipOverdue(DateTime.now());
+      await _preferences.setPhone(digits);
     } on WhatsAppException catch (e) {
       if (!_cancelled) error = _linkError(e.error);
     } finally {

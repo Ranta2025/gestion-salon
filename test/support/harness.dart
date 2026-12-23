@@ -125,8 +125,11 @@ class FakeWhatsApp implements WhatsAppGateway {
     return true;
   }
 
+  /// Called by the test when the worker changes something.
+  void Function() changed = () {};
+
   @override
-  void onChanged(void Function() callback) {}
+  void onChanged(void Function() callback) => changed = callback;
 }
 
 /// Opens an in-memory database with the production schema and injects it.

@@ -358,6 +358,46 @@ void main() {
       expect(controller.error, contains('internet'));
     });
 
+    test('a failed attempt is shown without starting another one', () async {
+      final id = await appointment(
+        DateTime.now().add(const Duration(hours: 20)),
+      );
+      final controller = WhatsAppController(gateway);
+      await controller.refresh();
+      expect(gateway.sendNowCalls, 1);
+
+      gateway.sendErrors['5352222222'] = WhatsAppError.rejected;
+      now = DateTime.now();
+      expect(await run(), isTrue);
+      gateway.changed();
+      await pumpEventQueue();
+      expect(gateway.sendNowCalls, 1);
+
+      gateway.sendErrors.clear();
+      await run();
+      gateway.changed();
+      await pumpEventQueue();
+      expect(
+        controller.stateOf((await appointments.byId(id))!),
+        ReminderState.sent,
+      );
+    });
+
+    test('linked but never written down: nothing goes out late', () async {
+      SharedPreferences.setMockInitialValues({});
+      final id = await appointment(
+        DateTime.now().add(const Duration(hours: 20)),
+      );
+      final controller = WhatsAppController(gateway);
+      await controller.refresh();
+      expect(controller.phone, '51111111');
+      expect(gateway.sendNowCalls, 0);
+      expect(
+        controller.stateOf((await appointments.byId(id))!),
+        ReminderState.skipped,
+      );
+    });
+
     test('what is waiting is sent when the app is opened', () async {
       final real = DateTime.now();
       final id = await appointment(real.add(const Duration(hours: 20)));
