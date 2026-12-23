@@ -3,7 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../state/appointments_controller.dart';
+import '../../../state/catalog_controller.dart';
+import '../../../state/clients_controller.dart';
 import '../../../state/dashboard_controller.dart';
+import '../../../state/movements_controller.dart';
 import '../../../state/session_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../widgets/dialogs.dart';
@@ -40,8 +44,29 @@ class SettingsScreen extends StatelessWidget {
       confirmLabel: 'Elegir archivo',
     );
     if (confirmed && context.mounted) {
-      await _runBackupAction(context, controller.importBackup);
+      final reload = _reloadEverything(context);
+      await _runBackupAction(
+        context,
+        () => controller.importBackup(onRestored: reload),
+      );
     }
+  }
+
+  /// Every screen keeps its data in memory, so after a restore all of them
+  /// have to load the new one. The dashboard follows the movements.
+  Future<void> Function() _reloadEverything(BuildContext context) {
+    final catalogs = context.read<CatalogController>();
+    final clients = context.read<ClientsController>();
+    final movements = context.read<MovementsController>();
+    final appointments = context.read<AppointmentsController>();
+    final dashboard = context.read<DashboardController>();
+    return () async {
+      await catalogs.refresh();
+      await clients.search(clients.query);
+      await movements.refresh();
+      await dashboard.refresh();
+      await appointments.rebuildReminders();
+    };
   }
 
   Future<void> _signOut(BuildContext context) async {

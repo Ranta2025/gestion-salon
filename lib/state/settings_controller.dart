@@ -15,10 +15,6 @@ class SettingsController extends ChangeNotifier {
 
   String currencySymbol = Formatters.currencySymbol;
   bool busy = false;
-
-  /// Runs after a backup replaced the database, before reporting success, so
-  /// no screen keeps showing the previous data. Wired in `linkControllers`.
-  Future<void> Function()? onRestored;
   String? lastMessage;
 
   Future<void> load() async {
@@ -47,10 +43,15 @@ class SettingsController extends ChangeNotifier {
         },
       );
 
-  Future<void> importBackup() => _run(() async {
+  /// Restores a backup and, only if the data changed, runs [onRestored]
+  /// before reporting success, so no screen keeps showing the previous data.
+  Future<void> importBackup({
+    required Future<void> Function() onRestored,
+  }) =>
+      _run(() async {
         final summary = await _backup.importBackup();
         if (summary == null) return null;
-        await onRestored?.call();
+        await onRestored();
         return summary;
       });
 

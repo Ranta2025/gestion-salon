@@ -38,7 +38,6 @@ Future<void> main() async {
 
   // After the initial loads, so they don't trigger each other.
   linkControllers(
-    settings: settings,
     dashboard: dashboard,
     movements: movements,
     clients: clients,

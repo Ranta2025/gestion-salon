@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gestion_salon/app.dart';
 import 'package:gestion_salon/data/db/app_database.dart';
 import 'package:gestion_salon/services/api_client.dart';
+import 'package:gestion_salon/services/backup_service.dart';
 import 'package:gestion_salon/services/notification_service.dart';
 import 'package:gestion_salon/services/session_service.dart';
 import 'package:gestion_salon/state/appointments_controller.dart';
@@ -51,8 +52,8 @@ Future<Database> openTestDatabase() async {
 
 /// The whole app over an in-memory database and a fake salon server.
 class AppHarness {
-  AppHarness._(this.session)
-      : settings = SettingsController(),
+  AppHarness._(this.session, BackupService? backup)
+      : settings = SettingsController(backup: backup),
         dashboard = DashboardController(),
         movements = MovementsController(),
         catalogs = CatalogController(),
@@ -71,6 +72,7 @@ class AppHarness {
   /// Signed in unless [signedIn] is false. The server has no clients.
   static Future<AppHarness> create({
     bool signedIn = true,
+    BackupService? backup,
     Future<http.Response> Function(http.Request)? server,
   }) async {
     await initializeDateFormatting('es');
@@ -88,7 +90,7 @@ class AppHarness {
       ),
     );
     await session.restore();
-    return AppHarness._(session);
+    return AppHarness._(session, backup);
   }
 
   /// Loads everything and links the controllers, like `main()` does.
@@ -102,7 +104,6 @@ class AppHarness {
     if (_linked) return;
     _linked = true;
     linkControllers(
-      settings: settings,
       dashboard: dashboard,
       movements: movements,
       clients: clients,

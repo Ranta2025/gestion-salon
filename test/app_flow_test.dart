@@ -5,6 +5,7 @@ import 'package:gestion_salon/core/utils/formatters.dart';
 import 'package:gestion_salon/data/models/models.dart';
 import 'package:gestion_salon/data/repositories/client_repository.dart';
 import 'package:gestion_salon/data/repositories/movement_repository.dart';
+import 'package:gestion_salon/services/backup_service.dart';
 import 'package:gestion_salon/ui/screens/auth/login_screen.dart';
 import 'package:gestion_salon/ui/screens/clients/client_detail_screen.dart';
 import 'package:gestion_salon/ui/widgets/movement_tile.dart';
@@ -13,6 +14,14 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support/harness.dart';
+
+/// Restores [content] as if the user had picked that file.
+class _PickedBackup extends BackupService {
+  String content = '';
+
+  @override
+  Future<String?> importBackup() => restoreBackup(content);
+}
 
 /// The daily paths through the real screens.
 void main() {
@@ -27,9 +36,11 @@ void main() {
     WidgetTester tester, {
     Future<void> Function(AppHarness)? seed,
     Future<http.Response> Function(http.Request)? server,
+    BackupService? backup,
   }) async {
-    final h =
-        (await tester.runAsync(() => AppHarness.create(server: server)))!;
+    final h = (await tester.runAsync(
+      () => AppHarness.create(server: server, backup: backup),
+    ))!;
     await tester.runAsync(() async {
       await seed?.call(h);
       await h.refreshAll();
@@ -167,6 +178,43 @@ void main() {
 
     expect(find.text(r'$100,00'), findsNothing);
     expect(find.text('€100,00'), findsWidgets);
+  });
+
+  testWidgets('restoring a backup reloads every screen', (tester) async {
+    final backup = _PickedBackup();
+    final h = await start(
+      tester,
+      backup: backup,
+      seed: (h) async {
+        final id = await addClient('Ana');
+        await addIncome(100);
+        await h.appointments.add(
+          Appointment(
+            clientId: id,
+            dateTime: DateTime.now().add(const Duration(days: 2)),
+            createdAt: DateTime.now(),
+          ),
+          clientName: 'Ana',
+        );
+        backup.content = await backup.buildBackup();
+        await ClientRepository().delete(id);
+        await db.delete('movements');
+        await db.delete('appointments');
+      },
+    );
+    expect(h.dashboard.totals.income, 0);
+
+    await tester.tap(find.byTooltip('Ajustes'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Restaurar un respaldo');
+    await tapText(tester, 'Elegir archivo');
+    await settle(tester);
+
+    expect(find.textContaining('Datos restaurados'), findsOneWidget);
+    expect(h.dashboard.totals.income, 100);
+    expect(h.movements.movements, hasLength(1));
+    expect(h.clients.all.single.name, 'Ana');
+    expect(h.appointments.pending.single.clientName, 'Ana');
   });
 
   testWidgets('the report includes what was added after opening it',
