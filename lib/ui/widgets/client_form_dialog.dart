@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/utils/reminder_rules.dart';
 import '../../data/models/models.dart';
 import '../../state/clients_controller.dart';
+import 'cuban_phone_field.dart';
 
 /// Creates a client, or edits [editing]. Returns the client id once saved, or
 /// null when cancelled.
@@ -31,7 +33,11 @@ class _ClientFormDialogState extends State<_ClientFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final _name =
       TextEditingController(text: widget.editing?.name ?? widget.initialName);
-  late final _phone = TextEditingController(text: widget.editing?.phone ?? '');
+  late final String? _legacyPhone =
+      cubanDigits(widget.editing?.phone) == null ? widget.editing?.phone : null;
+  late final _phone = TextEditingController(
+    text: cubanDigits(widget.editing?.phone) ?? widget.editing?.phone ?? '',
+  );
   late final _notes = TextEditingController(text: widget.editing?.notes ?? '');
   bool _saving = false;
   String? _error;
@@ -60,7 +66,7 @@ class _ClientFormDialogState extends State<_ClientFormDialog> {
     final client = Client(
       id: editing?.id,
       name: _name.text.trim(),
-      phone: _textOrNull(_phone),
+      phone: cubanDigits(_phone.text) ?? _textOrNull(_phone),
       notes: _textOrNull(_notes),
       createdAt: editing?.createdAt ?? DateTime.now(),
     );
@@ -102,12 +108,10 @@ class _ClientFormDialogState extends State<_ClientFormDialog> {
                   (text ?? '').trim().isEmpty ? 'Escribí el nombre' : null,
             ),
             const SizedBox(height: 12),
-            TextFormField(
+            CubanPhoneField(
               controller: _phone,
-              keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.next,
-              decoration:
-                  const InputDecoration(labelText: 'Teléfono (opcional)'),
+              label: 'Teléfono (opcional)',
+              legacy: _legacyPhone,
             ),
             const SizedBox(height: 12),
             TextFormField(

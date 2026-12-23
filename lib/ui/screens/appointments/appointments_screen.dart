@@ -3,19 +3,23 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_helpers.dart';
+import '../../../core/utils/reminder_rules.dart';
 import '../../../data/models/models.dart';
 import '../../../state/appointments_controller.dart';
 import '../../../state/movements_controller.dart';
+import '../../../state/whatsapp_controller.dart';
 import '../../widgets/action_tile.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/ios_card.dart';
+import '../../widgets/notice_banner.dart';
 import '../../widgets/paged_list_view.dart';
 import '../../widgets/segmented_choice.dart';
 import '../movements/movements_screen.dart' show DayHeader;
+import '../settings/whatsapp_screen.dart';
 import 'appointment_form_screen.dart';
 
-enum _AppointmentAction { complete, edit, cancel, delete }
+enum _AppointmentAction { complete, remind, edit, cancel, delete }
 
 /// Appointments in two lists: the ones still to attend (oldest first, so an
 /// overdue one is never buried) and the finished ones (newest first). Tapping
@@ -34,6 +38,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final scheduled = appointment.status == AppointmentStatus.scheduled;
     final action = await showModalBottomSheet<_AppointmentAction>(
       context: context,
+      // As tall as it needs, and it scrolls on short screens.
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (sheetContext) {
         Widget tile(
           _AppointmentAction action,
@@ -52,7 +59,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             );
 
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -73,6 +80,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     'Cobrar y marcar como realizada',
                     context.colors.incomeDeep,
                   ),
+                  if (cubanDigits(appointment.clientPhone) != null)
+                    tile(
+                      _AppointmentAction.remind,
+                      Icons.chat_outlined,
+                      'Escribirle por WhatsApp',
+                      sheetContext.colors.accentDeep,
+                    ),
                   tile(
                     _AppointmentAction.edit,
                     Icons.edit_outlined,
@@ -103,6 +117,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     switch (action) {
       case _AppointmentAction.complete:
         await _charge(appointment);
+      case _AppointmentAction.remind:
+        final opened =
+            await context.read<WhatsAppController>().openChat(appointment);
+        if (!opened && mounted) {
+          showMessage(context, 'No se encontró WhatsApp en este teléfono.');
+        }
       case _AppointmentAction.edit:
         await Navigator.of(context).push(
           MaterialPageRoute<bool>(
@@ -183,6 +203,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppointmentsController>();
+    final whatsApp = context.watch<WhatsAppController>();
     final pending = controller.pending;
     final list = _showPast ? controller.history : pending;
 
@@ -199,6 +220,18 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             onChanged: (value) => setState(() => _showPast = value),
           ),
         ),
+        if (whatsApp.dropped)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: NoticeBanner(
+              icon: Icons.link_off,
+              text: 'WhatsApp se desvinculó y los recordatorios no salen.',
+              actionLabel: 'Arreglar',
+              onAction: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const WhatsAppScreen()),
+              ),
+            ),
+          ),
         Expanded(
           child: list.isEmpty
               ? Center(
@@ -234,6 +267,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           padding: const EdgeInsets.only(bottom: 8),
                           child: _AppointmentCard(
                             appointment: appointment,
+                            reminder: whatsApp.stateOf(appointment),
                             onTap: () => _openActions(appointment),
                             onCharge: () => _charge(appointment),
                           ),
@@ -248,13 +282,77 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   }
 }
 
+/// What happened, or will happen, with the WhatsApp message.
+class _ReminderLine extends StatelessWidget {
+  final ReminderState state;
+  final DateTime dateTime;
+
+  const _ReminderLine({required this.state, required this.dateTime});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final time = reminderTimeFor(dateTime);
+    final (icon, text, color) = switch (state) {
+      ReminderState.sent =>
+        (Icons.done_all, 'Recordatorio enviado', colors.incomeDeep),
+      ReminderState.scheduled => (
+          Icons.schedule,
+          'Recordatorio: ${DateHelpers.relativeDay(time)} '
+              '${DateHelpers.humanTime(time)}',
+          colors.textSecondary,
+        ),
+      ReminderState.queued => (
+          Icons.cloud_queue,
+          'Recordatorio en espera de conexión',
+          colors.goalDeep,
+        ),
+      ReminderState.skipped => (
+          Icons.notifications_off_outlined,
+          'Sin recordatorio: faltaban menos de dos días',
+          colors.textSecondary,
+        ),
+      ReminderState.noPhone => (
+          Icons.phone_disabled_outlined,
+          'Sin recordatorio: falta el teléfono',
+          colors.goalDeep,
+        ),
+      ReminderState.noWhatsApp => (
+          Icons.error_outline,
+          'Ese número no tiene WhatsApp',
+          colors.expenseDeep,
+        ),
+      ReminderState.failed => (
+          Icons.error_outline,
+          'WhatsApp no aceptó el recordatorio',
+          colors.expenseDeep,
+        ),
+      ReminderState.none => (Icons.remove, '', colors.textSecondary),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(text, style: TextStyle(fontSize: 12, color: color)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _AppointmentCard extends StatelessWidget {
   final Appointment appointment;
+  final ReminderState reminder;
   final VoidCallback onTap;
   final VoidCallback onCharge;
 
   const _AppointmentCard({
     required this.appointment,
+    required this.reminder,
     required this.onTap,
     required this.onCharge,
   });
@@ -301,6 +399,13 @@ class _AppointmentCard extends StatelessWidget {
                       fontSize: 13,
                       color: context.colors.textSecondary,
                     ),
+                  ),
+                if (!overdue &&
+                    appointment.status == AppointmentStatus.scheduled &&
+                    reminder != ReminderState.none)
+                  _ReminderLine(
+                    state: reminder,
+                    dateTime: appointment.dateTime,
                   ),
                 if (overdue)
                   Padding(

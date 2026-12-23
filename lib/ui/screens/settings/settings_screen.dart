@@ -10,6 +10,7 @@ import '../../../state/clients_controller.dart';
 import '../../../state/dashboard_controller.dart';
 import '../../../state/movements_controller.dart';
 import '../../../state/settings_controller.dart';
+import '../../../state/whatsapp_controller.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/ios_card.dart';
 import '../../widgets/section_title.dart';
@@ -18,6 +19,7 @@ import '../catalogs/catalogs_screen.dart';
 import 'goal_dialog.dart';
 import 'palette_picker.dart';
 import 'update_card.dart';
+import 'whatsapp_screen.dart';
 
 /// Settings: currency, monthly goal, catalogs, cash-close history and local
 /// backup/restore.
@@ -79,6 +81,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<SettingsController>();
     final goal = context.watch<DashboardController>().goal;
+    final whatsApp = context.watch<WhatsAppController>();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ajustes')),
@@ -125,6 +128,24 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
+          if (whatsApp.supported) ...[
+            const SectionTitle('Recordatorios'),
+            const SizedBox(height: 8),
+            IosCard(
+              padding: EdgeInsets.zero,
+              child: _SettingTile(
+                icon: Icons.chat_outlined,
+                title: 'Recordatorios por WhatsApp',
+                value: whatsApp.linked
+                    ? 'Salen dos días antes de cada cita'
+                    : whatsApp.dropped
+                        ? 'WhatsApp se desvinculó: tocá para arreglarlo'
+                        : 'Sin vincular',
+                onTap: () => _push(context, const WhatsAppScreen()),
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
           const SectionTitle('Apariencia'),
           const SizedBox(height: 8),
           const PalettePicker(),
@@ -180,7 +201,8 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'La app funciona sin internet: tus datos se guardan solo en este '
-            'teléfono. Solo se conecta si buscás una actualización.',
+            'teléfono. Solo se conecta para buscar una actualización y, si '
+            'vinculás WhatsApp, para mandar los recordatorios.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
           ),
