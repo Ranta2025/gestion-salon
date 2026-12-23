@@ -45,7 +45,10 @@ class DashboardController extends ChangeNotifier {
 
   MonthlyGoal? goal;
   double monthIncome = 0;
-  bool todayClosed = false;
+
+  /// Today's cash close, or null while the day is open.
+  CashClose? todayClose;
+  bool get todayClosed => todayClose != null;
   bool loading = true;
 
   double? get goalProgress {
@@ -75,7 +78,7 @@ class DashboardController extends ChangeNotifier {
       _movements.latest(5),
       _finance.goalForMonth(DateHelpers.monthKey(now)),
       _finance.totalsForRange(monthRange),
-      _finance.isDayClosed(now),
+      _finance.closeForDay(now),
     ]);
 
     totals = results[0] as Totals;
@@ -84,7 +87,7 @@ class DashboardController extends ChangeNotifier {
     lastMovements = results[3] as List<Movement>;
     goal = results[4] as MonthlyGoal?;
     monthIncome = (results[5] as Totals).income;
-    todayClosed = results[6] as bool;
+    todayClose = results[6] as CashClose?;
 
     loading = false;
     notifyListeners();

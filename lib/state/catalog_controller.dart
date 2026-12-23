@@ -13,6 +13,14 @@ class CatalogController extends ChangeNotifier {
   List<ExpenseCategory> expenseCategories = const [];
   bool loading = true;
 
+  /// Bumped after every edit: movements show the names stored here.
+  final ValueNotifier<int> revision = ValueNotifier(0);
+
+  Future<void> _changed() async {
+    await refresh();
+    revision.value++;
+  }
+
   Future<void> refresh() async {
     loading = true;
     notifyListeners();
@@ -25,26 +33,43 @@ class CatalogController extends ChangeNotifier {
 
   Future<void> saveService(ServiceItem item) async {
     await _repository.upsertService(item);
-    await refresh();
+    await _changed();
   }
 
   Future<void> toggleService(ServiceItem item) async {
     await _repository.setServiceActive(item.id!, !item.active);
-    await refresh();
+    await _changed();
   }
 
   Future<void> deleteService(int id) async {
     await _repository.deleteService(id);
-    await refresh();
+    await _changed();
   }
 
   Future<void> saveExpenseCategory(ExpenseCategory category) async {
     await _repository.upsertExpenseCategory(category);
-    await refresh();
+    await _changed();
+  }
+
+  Future<void> toggleExpenseCategory(ExpenseCategory category) async {
+    await _repository.upsertExpenseCategory(
+      ExpenseCategory(
+        id: category.id,
+        name: category.name,
+        active: !category.active,
+      ),
+    );
+    await _changed();
   }
 
   Future<void> deleteExpenseCategory(int id) async {
     await _repository.deleteExpenseCategory(id);
-    await refresh();
+    await _changed();
+  }
+
+  @override
+  void dispose() {
+    revision.dispose();
+    super.dispose();
   }
 }

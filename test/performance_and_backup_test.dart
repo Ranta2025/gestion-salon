@@ -17,6 +17,7 @@ void main() {
   late Database db;
 
   setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized(); // the PDF loads its fonts
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     await initializeDateFormatting('es');
@@ -57,8 +58,8 @@ void main() {
 
       expect(controller.movements, hasLength(MovementsController.pageSize));
       expect(controller.hasMore, isTrue);
-      expect(controller.totals.income, 6200);
-      expect(controller.totals.expense, 300);
+      expect(controller.summary.totals.income, 6200);
+      expect(controller.summary.totals.expense, 300);
     });
 
     test('loadMore walks the whole list once, in order', () async {
@@ -84,7 +85,7 @@ void main() {
       await Future.wait([first, second]);
 
       expect(controller.movements, hasLength(5));
-      expect(controller.totals.income, 0);
+      expect(controller.summary.totals.income, 0);
       expect(controller.loading, isFalse);
     });
 
@@ -96,7 +97,7 @@ void main() {
       await controller.delete(controller.movements.last.id!);
 
       expect(controller.movements.length, greaterThanOrEqualTo(199));
-      expect(controller.totals.income, 2490);
+      expect(controller.summary.totals.income, 2490);
     });
   });
 

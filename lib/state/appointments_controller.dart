@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
 import '../../data/db/app_database.dart';
@@ -20,32 +22,46 @@ class AppointmentsController extends ChangeNotifier {
         _notificationService = notificationService ?? NotificationService(),
         _movementRepository = movementRepository ?? MovementRepository();
 
-  List<Appointment> upcoming = const [];
-
   static const int pageSize = 50;
 
-  /// Every appointment, newest first, loaded page by page.
+  /// Appointments still to be attended, the oldest first: an overdue one stays
+  /// on top until it is charged or cancelled.
+  List<Appointment> pending = const [];
+
+  /// Finished ones (completed or cancelled), newest first, page by page.
   List<Appointment> history = const [];
   bool hasMoreHistory = false;
   bool loading = true;
+
   bool _loadingMore = false;
   int _request = 0;
 
+  /// Scheduled appointments that have not started yet, the next one first.
+  List<Appointment> get upcoming {
+    final now = DateTime.now();
+    return pending.where((a) => !a.dateTime.isBefore(now)).toList();
+  }
+
   Future<void> refresh() async {
     final request = ++_request;
-    final limit = history.length > pageSize ? history.length : pageSize;
+    final limit = max(history.length, pageSize);
     loading = true;
     notifyListeners();
-    final (next, page) = await (
-      _repository.upcoming(),
-      _repository.all(limit: limit),
-    ).wait;
-    if (request != _request) return;
-    upcoming = next;
-    history = page;
-    hasMoreHistory = page.length == limit;
-    loading = false;
-    notifyListeners();
+    try {
+      final results = await Future.wait([
+        _repository.pending(),
+        _repository.finished(limit: limit),
+      ]);
+      if (request != _request) return;
+      pending = results[0];
+      history = results[1];
+      hasMoreHistory = history.length == limit;
+    } finally {
+      if (request == _request) {
+        loading = false;
+        notifyListeners();
+      }
+    }
   }
 
   Future<void> loadMoreHistory() async {
@@ -54,7 +70,7 @@ class AppointmentsController extends ChangeNotifier {
     final request = _request;
     try {
       final page =
-          await _repository.all(limit: pageSize, offset: history.length);
+          await _repository.finished(limit: pageSize, offset: history.length);
       if (request != _request) return;
       history = [...history, ...page];
       hasMoreHistory = page.length == pageSize;
@@ -64,31 +80,31 @@ class AppointmentsController extends ChangeNotifier {
     }
   }
 
-  /// Schedules again the reminders of every upcoming appointment, after a
-  /// restore: the reminders of the replaced data are dropped and the
-  /// restored appointments get theirs on this phone.
-  Future<void> rescheduleReminders() async {
+  /// After restoring a backup the reminders of the previous data no longer
+  /// apply and the restored appointments have none on this phone yet. Best
+  /// effort, as everywhere else in this file: the data is restored anyway.
+  Future<void> rebuildReminders() async {
     try {
       await _notificationService.cancelAllReminders();
     } catch (_) {
-      // Best-effort, same as every other reminder call in this file.
+      // The old reminders may still fire.
     }
     for (final appointment in await _repository.upcoming()) {
-      int? notificationId;
       try {
-        notificationId = await _notificationService.scheduleAppointmentReminder(
+        final notificationId =
+            await _notificationService.scheduleAppointmentReminder(
           appointmentId: appointment.id!,
           appointmentAt: appointment.dateTime,
-          clientName: appointment.clientName ?? 'cliente',
+          clientName: appointment.clientName ?? 'tu cliente',
           description: appointment.description,
         );
+        if (notificationId != null) {
+          await _repository.update(
+            appointment.copyWith(notificationId: notificationId),
+          );
+        }
       } catch (_) {
-        // No reminder for this one, but the appointment stays.
-      }
-      if (notificationId != null) {
-        await _repository.update(
-          appointment.copyWith(notificationId: notificationId),
-        );
+        // No reminder for this one; the next may still get theirs.
       }
     }
     await refresh();
@@ -129,13 +145,12 @@ class AppointmentsController extends ChangeNotifier {
   /// appointment). Status is never touched here — that's `cancel`/`complete`'s
   /// job.
   ///
-  /// If `dateTime` changed relative to the previously stored appointment,
-  /// any live reminder is cancelled (best-effort, same as elsewhere in this
+  /// If `dateTime` or the client changed relative to the previously stored
+  /// appointment (the reminder text names the client), any live reminder is cancelled (best-effort, same as elsewhere in this
   /// file) and a new one is scheduled for the new `dateTime` (also
   /// best-effort, same as [add]) — the resulting `notificationId` (possibly
   /// `null`, if `shouldSchedule` rejects the new time) is what gets
-  /// persisted. If `dateTime` did not change, the existing `notificationId`
-  /// is left untouched.
+  /// persisted. Otherwise the existing `notificationId` is left untouched.
   Future<void> update(
     Appointment appointment, {
     required String clientName,
@@ -145,10 +160,11 @@ class AppointmentsController extends ChangeNotifier {
     if (previous == null) return;
 
     var notificationId = previous.notificationId;
-    final dateTimeChanged = DateHelpers.dateTimeKey(appointment.dateTime) !=
-        DateHelpers.dateTimeKey(previous.dateTime);
+    final reminderChanged = appointment.clientId != previous.clientId ||
+        DateHelpers.dateTimeKey(appointment.dateTime) !=
+            DateHelpers.dateTimeKey(previous.dateTime);
 
-    if (dateTimeChanged) {
+    if (reminderChanged) {
       if (previous.notificationId != null) {
         try {
           await _notificationService.cancelReminder(previous.notificationId!);
@@ -192,7 +208,11 @@ class AppointmentsController extends ChangeNotifier {
   Future<void> delete(int id) async {
     final appointment = await _repository.byId(id);
     if (appointment?.notificationId != null) {
-      await _notificationService.cancelReminder(appointment!.notificationId!);
+      try {
+        await _notificationService.cancelReminder(appointment!.notificationId!);
+      } catch (_) {
+        // No live reminder will be cancelled, but the deletion proceeds.
+      }
     }
     await _repository.delete(id);
     await refresh();
@@ -216,6 +236,8 @@ class AppointmentsController extends ChangeNotifier {
   Future<void> complete(int id, {required double amountCharged}) async {
     final appointment = await _repository.byId(id);
     if (appointment == null) return;
+    // Already charged (or cancelled) from another tap: never charge it twice.
+    if (appointment.status != AppointmentStatus.scheduled) return;
 
     // Best-effort, same as elsewhere in this file: a notification-cancel
     // failure must not block completing the appointment, and it doesn't
@@ -238,6 +260,9 @@ class AppointmentsController extends ChangeNotifier {
 
     final db = await AppDatabase.database;
     await db.transaction((txn) async {
+      // Checked again here: two calls at once both pass the check above.
+      final current = await _repository.byId(id, executor: txn);
+      if (current?.status != AppointmentStatus.scheduled) return;
       await _movementRepository.insert(
         Movement(
           type: MovementType.income,
