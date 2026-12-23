@@ -21,14 +21,18 @@ class AppointmentRepository {
   /// transaction (e.g. `AppointmentsController.complete()` pairs this with
   /// a `Movement` insert so both writes commit or roll back together).
   Future<void> update(Appointment appointment, {DatabaseExecutor? executor}) async {
-    final db = executor ?? await AppDatabase.database;
+    if (executor == null) {
+      // Together, so nothing is sent to the old client between the two.
+      final db = await AppDatabase.database;
+      return db.transaction((txn) => update(appointment, executor: txn));
+    }
     // What was sent to another client says nothing about this one.
-    await db.rawDelete(
+    await executor.rawDelete(
       'DELETE FROM whatsapp_reminders WHERE appointment_id = ? AND EXISTS '
       '(SELECT 1 FROM appointments WHERE id = ? AND client_id <> ?)',
       [appointment.id, appointment.id, appointment.clientId],
     );
-    await db.update(
+    await executor.update(
       'appointments',
       appointment.toMap()..remove('created_at'),
       where: 'id = ?',

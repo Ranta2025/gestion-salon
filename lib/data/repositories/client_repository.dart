@@ -22,9 +22,11 @@ class ClientRepository {
         where: 'id = ?',
         whereArgs: [client.id],
       );
-      final phone = before.firstOrNull?['phone'] as String?;
-      if (cubanDigits(phone) != cubanDigits(client.phone)) {
-        // The reminders went to the wrong number: they go out again.
+      final old = cubanDigits(before.firstOrNull?['phone'] as String?);
+      final phone = cubanDigits(client.phone);
+      if (old != null && phone != null && old != phone) {
+        // The reminders went to the wrong number: they go out again. Not when
+        // it is only missing for a while: it may come back unchanged.
         await txn.rawDelete(
           "DELETE FROM whatsapp_reminders WHERE status <> 'skipped' AND "
           'appointment_id IN (SELECT id FROM appointments '

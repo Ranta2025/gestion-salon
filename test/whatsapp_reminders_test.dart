@@ -306,6 +306,9 @@ void main() {
       expect(gateway.sent.single.phone, '5354444444');
       await phone('+53 5444-4444');
       await run();
+      await phone('5444');
+      await phone('54444444');
+      await run();
       expect(gateway.sent, hasLength(1));
     });
 
