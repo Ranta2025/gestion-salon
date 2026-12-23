@@ -90,8 +90,7 @@ void main() {
           name: 'Ana',
           dateTime: DateTime(2027, 1, 15, 9),
         ),
-        'Hola Ana, te recordamos tu cita del viernes 15 de enero a las 09:00. '
-        '¡Te esperamos!',
+        'Holis, quiero confirmar tu cita del viernes 15 de enero a las 09:00',
       );
       expect(
         ReminderTemplate.render(

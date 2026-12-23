@@ -115,7 +115,7 @@ void main() {
 
     await tap(tester, find.text('Ana'));
     await tap(tester, find.text('Escribirle por WhatsApp'));
-    expect(gateway.opened.single, startsWith('5352222222: Hola Ana, '));
+    expect(gateway.opened.single, startsWith('5352222222: Holis, '));
 
     await tap(tester, find.text('Eva'));
     expect(find.text('Escribirle por WhatsApp'), findsNothing);

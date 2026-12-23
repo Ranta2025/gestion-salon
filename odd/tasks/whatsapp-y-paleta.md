@@ -8,7 +8,7 @@ Branch: `feat/whatsapp-y-paleta` from `master`. Delivery: merge to `master` and 
 - **S1 When.** «dos dias antes osea si es a las 9am dos dias antes a las 9am le manda el mensaje». Same wall-clock time two calendar days before.
 - **S2 No connection.** «cuando llegue la hora el se va a enviar en cuando tenga conexion». It waits and goes out as soon as there is a connection.
 - **S3 Automatic.** «la idea es que sea automatico», like another private backend of the user (linked device); «sino la primero»: if it cannot be automatic, the chat opens with the text written and one tap sends it.
-- **S4 Template.** «ese mensaje es una plantilla , ese plantilla se va a poder definir en algun lugar, escoge el lugar logico tu». Lives in Ajustes.
+- **S4 Template.** «ese mensaje es una plantilla , ese plantilla se va a poder definir en algun lugar, escoge el lugar logico tu». Lives in Ajustes. Initial text (L8): «Holis, quiero confirmar tu cita del {fecha} a las {hora}».
 - **S5 Phone.** «todos van a ser +53 asi que el codigo siempre es el mismo no hay que poner selector de codigo solo el numero».
 - **S6 Palette.** «que pueda cambiar la paleta de colores, vas a introducir una nueva […] los colores pastel».
 - **S7 Icon.** «que el icono cambie tambien a color pastel , es color no es un pastel».
@@ -38,3 +38,5 @@ Assumptions (not asked by the user):
 - L5 (2026-12-23) Emulator (Android 16), updated over an older version with 77 clients, all kept: the pastel palette and launcher icon change; with the app killed and in airplane mode the alarm fired at its time, the work waited for the connection, ran once when it came back, and warned once that the account was not linked, keeping the reminder pending.
 - L6 (2026-12-23) Found there: an appointment stored with an unexpected date format set an alarm in the past every 5 seconds. The app never writes that format, but `nextTime` now refuses past alarms.
 - L7 Pending: linking and sending with a real account, which needs the user's phone. Risk: items 1 (schema 7, backup), 4 (background work) and 5 (new native dependency, CI, release script).
+- L8 (2026-12-23) User, verbatim: «a ver pon por ahora de plantilla| holis quiero confirmar tu cita del {el dia} a las {hora} algo asi por ahora».
+- L9 (2026-12-23) Native review: three severe findings, fixed with tests in d7dff06 and 2a3a82e. An open app restarted a failed send without waiting; an interrupted link could send late reminders; late events of one connection could be taken for the next one's outcome.

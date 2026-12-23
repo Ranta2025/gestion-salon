@@ -41,8 +41,7 @@ String? cubanDigits(String? phone) {
 /// The message sent to the client. The words in braces are replaced.
 abstract final class ReminderTemplate {
   static const String initial =
-      'Hola {nombre}, te recordamos tu cita del {fecha} a las {hora}. '
-      '¡Te esperamos!';
+      'Holis, quiero confirmar tu cita del {fecha} a las {hora}';
 
   /// What can be inserted, with the name shown on its button.
   static const Map<String, String> fields = {
