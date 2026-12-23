@@ -35,8 +35,8 @@ class AppointmentRepository {
     await db.delete('appointments', where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<Appointment?> byId(int id) async {
-    final db = await AppDatabase.database;
+  Future<Appointment?> byId(int id, {DatabaseExecutor? executor}) async {
+    final db = executor ?? await AppDatabase.database;
     final rows = await db.rawQuery('$_select WHERE a.id = ?', [id]);
     if (rows.isEmpty) return null;
     return Appointment.fromMap(rows.first);
@@ -57,13 +57,33 @@ class AppointmentRepository {
     return rows.map(Appointment.fromMap).toList();
   }
 
-  /// Every appointment regardless of status or date, newest first — feeds
-  /// the full history view, one page at a time when [limit] is given.
-  Future<List<Appointment>> all({int? limit, int offset = 0}) async {
+  /// Every appointment regardless of status or date, newest first.
+  Future<List<Appointment>> all() async {
     final db = await AppDatabase.database;
-    final page = limit == null ? '' : ' LIMIT $limit OFFSET $offset';
+    final rows = await db.rawQuery('$_select ORDER BY a.date_time DESC');
+    return rows.map(Appointment.fromMap).toList();
+  }
+
+  /// Appointments still to be attended, the oldest first. Overdue ones are
+  /// included: they stay pending until they are charged or cancelled.
+  Future<List<Appointment>> pending() async {
+    final db = await AppDatabase.database;
     final rows = await db.rawQuery(
-      '$_select ORDER BY a.date_time DESC, a.id DESC$page',
+      "$_select WHERE a.status = 'scheduled' ORDER BY a.date_time, a.id",
+    );
+    return rows.map(Appointment.fromMap).toList();
+  }
+
+  /// One page of the completed or cancelled appointments, newest first.
+  Future<List<Appointment>> finished({
+    required int limit,
+    int offset = 0,
+  }) async {
+    final db = await AppDatabase.database;
+    final rows = await db.rawQuery(
+      "$_select WHERE a.status != 'scheduled' "
+      'ORDER BY a.date_time DESC, a.id DESC LIMIT ? OFFSET ?',
+      [limit, offset],
     );
     return rows.map(Appointment.fromMap).toList();
   }

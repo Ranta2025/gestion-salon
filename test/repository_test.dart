@@ -485,4 +485,29 @@ void main() {
     expect(DateHelpers.dayKey(a), '2026-01-05');
     expect(DateHelpers.monthKey(a), '2026-01');
   });
+
+  test('la búsqueda encuentra por teléfono y no trata % como comodín', () async {
+    await clients.insert(
+      Client(name: 'Lucía', phone: '11 5555-8888', createdAt: DateTime.now()),
+    );
+    await clients.insert(
+      Client(name: 'Pedro', phone: '11 4444-1111', createdAt: DateTime.now()),
+    );
+
+    final porTelefono = await clients.search('5555');
+    expect(
+      porTelefono.map((c) => c.name),
+      contains('Lucía'),
+      reason: 'en un salón se busca por teléfono cuando llama la clienta',
+    );
+
+    final porNombre = await clients.search('Lucía');
+    expect(porNombre.map((c) => c.name), contains('Lucía'));
+
+    expect(
+      await clients.search('%'),
+      isEmpty,
+      reason: 'un % escrito por la persona es un carácter, no un comodín de SQL',
+    );
+  });
 }

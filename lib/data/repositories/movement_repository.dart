@@ -23,6 +23,16 @@ class MovementFilter {
   });
 }
 
+/// Aggregates of a filtered set of movements.
+class MovementSummary {
+  final int count;
+  final Totals totals;
+
+  const MovementSummary({required this.count, required this.totals});
+
+  static const empty = MovementSummary(count: 0, totals: Totals.zero);
+}
+
 class MovementRepository {
   static const String _select = '''
     SELECT m.*,
@@ -66,35 +76,30 @@ class MovementRepository {
     return Movement.fromMap(rows.first);
   }
 
-  static (String, List<Object?>) _where(MovementFilter filter) {
+  /// WHERE clause (empty when nothing is filtered) and its arguments, shared by
+  /// [query] and [summary] so a list and its totals can never disagree.
+  (String, List<Object?>) _where(MovementFilter filter) {
     final where = <String>[];
     final args = <Object?>[];
+    void equals(String column, Object? value) {
+      if (value == null) return;
+      where.add('m.$column = ?');
+      args.add(value);
+    }
 
-    if (filter.range != null) {
+    final range = filter.range;
+    if (range != null) {
       where.add('m.date >= ? AND m.date <= ?');
-      args.add('${DateHelpers.dayKey(filter.range!.start)} 00:00:00');
-      args.add('${DateHelpers.dayKey(filter.range!.end)} 23:59:59');
+      args.add('${DateHelpers.dayKey(range.start)} 00:00:00');
+      args.add('${DateHelpers.dayKey(range.end)} 23:59:59');
     }
-    if (filter.type != null) {
-      where.add('m.type = ?');
-      args.add(filter.type!.dbValue);
-    }
-    if (filter.serviceId != null) {
-      where.add('m.service_id = ?');
-      args.add(filter.serviceId);
-    }
-    if (filter.expenseCategoryId != null) {
-      where.add('m.expense_category_id = ?');
-      args.add(filter.expenseCategoryId);
-    }
-    if (filter.clientId != null) {
-      where.add('m.client_id = ?');
-      args.add(filter.clientId);
-    }
-    if (filter.employee != null && filter.employee!.isNotEmpty) {
-      where.add('m.employee = ?');
-      args.add(filter.employee);
-    }
+    equals('type', filter.type?.dbValue);
+    equals('service_id', filter.serviceId);
+    equals('expense_category_id', filter.expenseCategoryId);
+    equals('client_id', filter.clientId);
+    final employee = filter.employee;
+    if (employee != null && employee.isNotEmpty) equals('employee', employee);
+
     return (where.isEmpty ? '' : ' WHERE ${where.join(' AND ')}', args);
   }
 
@@ -105,30 +110,34 @@ class MovementRepository {
   }) async {
     final db = await AppDatabase.database;
     final (where, args) = _where(filter);
-    final sql = StringBuffer('$_select$where ORDER BY m.date DESC, m.id DESC');
-    if (limit != null) sql.write(' LIMIT $limit OFFSET $offset');
-
-    final rows = await db.rawQuery(sql.toString(), args);
+    final rows = await db.rawQuery(
+      '$_select$where ORDER BY m.date DESC, m.id DESC'
+      '${limit == null ? '' : ' LIMIT $limit OFFSET $offset'}',
+      args,
+    );
     return rows.map(Movement.fromMap).toList();
   }
 
-  /// Totals of every movement that matches [filter], however many pages the
-  /// list takes: the figures on screen never depend on what is loaded.
-  Future<Totals> totals(MovementFilter filter) async {
+  /// Count and totals of every movement matching [filter], however many rows
+  /// the list shows.
+  Future<MovementSummary> summary(MovementFilter filter) async {
     final db = await AppDatabase.database;
     final (where, args) = _where(filter);
-    final rows = await db.rawQuery(
-      "SELECT "
+    final row = (await db.rawQuery(
+      'SELECT COUNT(*) AS count, '
       "COALESCE(SUM(CASE WHEN m.type = 'income' THEN m.amount END), 0) "
-      "AS income, "
+      'AS income, '
       "COALESCE(SUM(CASE WHEN m.type = 'expense' THEN m.amount END), 0) "
-      "AS expense "
-      "FROM movements m$where",
+      'AS expense FROM movements m$where',
       args,
-    );
-    return Totals(
-      income: (rows.first['income'] as num).toDouble(),
-      expense: (rows.first['expense'] as num).toDouble(),
+    ))
+        .first;
+    return MovementSummary(
+      count: row['count'] as int,
+      totals: Totals(
+        income: (row['income'] as num).toDouble(),
+        expense: (row['expense'] as num).toDouble(),
+      ),
     );
   }
 

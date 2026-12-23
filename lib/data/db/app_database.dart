@@ -135,6 +135,14 @@ class AppDatabase {
       if (!columns.any((c) => c['name'] == 'remote_id')) {
         await db.execute('ALTER TABLE clients ADD COLUMN remote_id TEXT');
       }
+      // Marks clients edited on this phone, so a read from the salon does not
+      // overwrite them.
+      if (!columns.any((c) => c['name'] == 'pending_sync')) {
+        await db.execute(
+          'ALTER TABLE clients ADD COLUMN pending_sync '
+          'INTEGER NOT NULL DEFAULT 0',
+        );
+      }
       await db.execute('DROP INDEX IF EXISTS idx_movements_date');
       await _createMovementIndexes(db);
     }
@@ -168,7 +176,8 @@ class AppDatabase {
         phone TEXT,
         notes TEXT,
         created_at TEXT NOT NULL,
-        remote_id TEXT
+        remote_id TEXT,
+        pending_sync INTEGER NOT NULL DEFAULT 0
       )
     ''');
 

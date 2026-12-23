@@ -4,13 +4,18 @@ import 'client_repository.dart';
 
 /// Lectura de clientas contra la API del salón, con SQLite como caché (S2, S3).
 ///
-/// El servidor manda cuando hay red: lo que devuelve se guarda en la base local
-/// y es lo que se muestra. Sin red se responde desde la caché y el llamador se
-/// entera por [lastReadWasCache] para poder marcar la pantalla como
-/// desactualizada, en vez de mostrar datos viejos como si fueran de ahora.
+/// El servidor manda cuando hay red: lo que devuelve se vuelca en la base local,
+/// y lo que ve la pantalla es siempre esa base. Sin red se responde desde la
+/// misma base y el llamador se entera por [lastReadWasCache] para poder marcar la
+/// pantalla como desactualizada, en vez de mostrar datos viejos como si fueran
+/// de ahora.
 ///
-/// Las escrituras siguen siendo locales en esta etapa: la cola con idempotencia
-/// es T4. Acá solo se resuelve de dónde se lee.
+/// La pantalla lee la base y no la respuesta cruda a propósito: las escrituras
+/// siguen siendo locales hasta que exista la cola con idempotencia (T4), así que
+/// una clienta recién creada en el teléfono todavía no existe en el servidor.
+/// Devolver solo lo que dijo el servidor la haría desaparecer de la lista aunque
+/// siga guardada. Lo que sí queda pendiente: una clienta borrada en el servidor
+/// no se borra de la caché todavía (hay turnos que apuntan a ella).
 class ApiClientRepository {
   ApiClientRepository({
     required this.api,
@@ -30,9 +35,8 @@ class ApiClientRepository {
     lastReadWasCache = false;
     try {
       final body = await api.get('/salons/$salonId/clients');
-      final remote = _parse(body);
-      await _cache(remote);
-      return _filter(remote, query);
+      await _local.upsertRemote(_parse(body));
+      return await _local.search(query);
     } on ApiUnreachable {
       lastReadWasCache = true;
       return _local.search(query);
@@ -65,56 +69,20 @@ class ApiClientRepository {
       if (row is! Map) continue;
       final name = row['name'];
       if (name is! String || name.trim().isEmpty) continue;
+      // Sin id no hay con qué reconocerla: se insertaría de nuevo en cada lectura.
+      final id = row['id'];
+      if (id == null) continue;
       clients.add(
         Client(
-          remoteId: row['id'] as String?,
+          remoteId: '$id',
           name: name.trim(),
-          phone: row['phone'] as String?,
-          notes: row['notes'] as String?,
-          createdAt: DateTime.tryParse(row['created_at'] as String? ?? '') ??
+          phone: row['phone']?.toString(),
+          notes: row['notes']?.toString(),
+          createdAt: DateTime.tryParse('${row['created_at']}') ??
               DateTime.now(),
         ),
       );
     }
     return clients;
-  }
-
-  /// Deja la caché igual a lo que dijo el servidor: inserta lo nuevo y
-  /// actualiza lo que ya estaba, matcheando por `remoteId`.
-  Future<void> _cache(List<Client> remote) async {
-    if (remote.isEmpty) return;
-    final cached = await _local.search('');
-    final byRemote = <String, Client>{
-      for (final c in cached)
-        if (c.remoteId != null) c.remoteId!: c,
-    };
-
-    for (final client in remote) {
-      final existing = byRemote[client.remoteId];
-      if (existing == null) {
-        await _local.insert(client);
-      } else {
-        await _local.update(
-          Client(
-            id: existing.id,
-            remoteId: client.remoteId,
-            name: client.name,
-            phone: client.phone,
-            notes: client.notes,
-            createdAt: client.createdAt,
-          ),
-        );
-      }
-    }
-  }
-
-  List<Client> _filter(List<Client> clients, String query) {
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return clients;
-    return clients
-        .where((c) =>
-            c.name.toLowerCase().contains(q) ||
-            (c.phone ?? '').toLowerCase().contains(q))
-        .toList();
   }
 }
