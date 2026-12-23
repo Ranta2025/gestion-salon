@@ -14,6 +14,7 @@ import 'state/dashboard_controller.dart';
 import 'state/movements_controller.dart';
 import 'state/settings_controller.dart';
 import 'state/update_controller.dart';
+import 'state/whatsapp_controller.dart';
 import 'ui/screens/splash/splash_gate.dart';
 
 /// App composition root: repositories (plain) + controllers (notifier).
@@ -27,6 +28,7 @@ class GestionSalonApp extends StatelessWidget {
   final CatalogController catalogs;
   final AppointmentsController appointments;
   final UpdateController updates;
+  final WhatsAppController whatsApp;
 
   const GestionSalonApp({
     super.key,
@@ -37,6 +39,7 @@ class GestionSalonApp extends StatelessWidget {
     required this.catalogs,
     required this.appointments,
     required this.updates,
+    required this.whatsApp,
   });
 
   @override
@@ -54,6 +57,7 @@ class GestionSalonApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: catalogs),
         ChangeNotifierProvider.value(value: appointments),
         ChangeNotifierProvider.value(value: updates),
+        ChangeNotifierProvider.value(value: whatsApp),
       ],
       // Listens to the settings: they hold the chosen palette.
       child: ListenableBuilder(

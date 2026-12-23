@@ -6,6 +6,7 @@ import '../../data/db/app_database.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/appointment_repository.dart';
 import '../../data/repositories/movement_repository.dart';
+import '../../data/repositories/reminder_repository.dart';
 import '../../core/utils/date_helpers.dart';
 import '../../services/notification_service.dart';
 
@@ -13,14 +14,17 @@ class AppointmentsController extends ChangeNotifier {
   final AppointmentRepository _repository;
   final NotificationService _notificationService;
   final MovementRepository _movementRepository;
+  final ReminderRepository _reminderRepository;
 
   AppointmentsController({
     AppointmentRepository? repository,
     NotificationService? notificationService,
     MovementRepository? movementRepository,
+    ReminderRepository? reminderRepository,
   })  : _repository = repository ?? AppointmentRepository(),
         _notificationService = notificationService ?? NotificationService(),
-        _movementRepository = movementRepository ?? MovementRepository();
+        _movementRepository = movementRepository ?? MovementRepository(),
+        _reminderRepository = reminderRepository ?? ReminderRepository();
 
   static const int pageSize = 50;
 
@@ -89,6 +93,7 @@ class AppointmentsController extends ChangeNotifier {
     } catch (_) {
       // The old reminders may still fire.
     }
+    await _reminderRepository.skipOverdue(DateTime.now());
     for (final appointment in await _repository.upcoming()) {
       try {
         final notificationId =
@@ -112,6 +117,7 @@ class AppointmentsController extends ChangeNotifier {
 
   Future<int> add(Appointment appointment, {required String clientName}) async {
     final id = await _repository.insert(appointment);
+    await _skipLateReminder(id);
 
     // Notification scheduling may fail (permissions denied, platform channel
     // issues, etc. — see NotificationService/main.dart for the same failure
@@ -202,7 +208,18 @@ class AppointmentsController extends ChangeNotifier {
         clientName: clientName,
       ),
     );
+    if (reminderChanged) await _skipLateReminder(id);
     await refresh();
+  }
+
+  /// An appointment made for less than two days ahead is already late for its
+  /// WhatsApp reminder. Best effort: at worst the client gets it anyway.
+  Future<void> _skipLateReminder(int id) async {
+    try {
+      await _reminderRepository.skipOverdue(DateTime.now(), id: id);
+    } catch (_) {
+      // The appointment is saved, which is what matters here.
+    }
   }
 
   Future<void> delete(int id) async {

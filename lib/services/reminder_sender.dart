@@ -1,0 +1,133 @@
+import 'dart:math';
+
+import '../core/utils/reminder_rules.dart';
+import '../data/models/models.dart';
+import '../data/repositories/reminder_repository.dart';
+import 'whatsapp_gateway.dart';
+import 'whatsapp_preferences.dart';
+
+/// Sends the WhatsApp reminders that are due. It runs in the background (see
+/// `whatsapp_worker.dart`) and only one at a time.
+class ReminderSender {
+  final WhatsAppGateway _gateway;
+  final ReminderRepository _reminders;
+  final WhatsAppPreferences _preferences;
+  final Future<void> Function(WhatsAppError error) _warn;
+  final Future<void> Function(Duration) _wait;
+  final DateTime Function() _now;
+
+  ReminderSender({
+    required WhatsAppGateway gateway,
+    required Future<void> Function(WhatsAppError error) warn,
+    ReminderRepository? reminders,
+    WhatsAppPreferences? preferences,
+    Future<void> Function(Duration)? wait,
+    DateTime Function()? now,
+  })  : _gateway = gateway,
+        _warn = warn,
+        _reminders = reminders ?? ReminderRepository(),
+        _preferences = preferences ?? WhatsAppPreferences(),
+        _wait = wait ?? Future.delayed,
+        _now = now ?? DateTime.now;
+
+  /// Refusals of the server for one message before giving up on it.
+  static const int maxAttempts = 5;
+
+  /// Returns true if something is left to send and it is worth trying again
+  /// soon. [keepAlive] connects even with nothing to send: WhatsApp drops the
+  /// devices that go a long time without connecting, and phones that could not
+  /// read a message ask for it again.
+  Future<bool> run({bool keepAlive = false}) async {
+    if (await _preferences.phone() == null) {
+      await _gateway.scheduleNext(null);
+      return false;
+    }
+    var retry = false;
+    try {
+      final due = [
+        for (final appointment in await _reminders.due(_now()))
+          if (cubanDigits(appointment.clientPhone) != null) appointment,
+      ];
+      if (due.isNotEmpty || keepAlive) {
+        await _gateway.connect();
+        await _preferences.setWarned(false);
+        for (final appointment in due) {
+          retry = !await _send(appointment) || retry;
+        }
+        // Time for the phones that could not read a message to say so.
+        await _wait(const Duration(seconds: 10));
+      }
+    } on WhatsAppException catch (e) {
+      retry = e.error == WhatsAppError.offline;
+      if (!retry && !await _preferences.warned()) {
+        await _warn(e.error);
+        await _preferences.setWarned(true);
+      }
+    } finally {
+      await _gateway.disconnect();
+      await _gateway.scheduleNext(await _reminders.nextTime(_now()));
+    }
+    return retry;
+  }
+
+  /// Returns false if it has to be tried again. Throws when the problem is the
+  /// account or the connection, which affects every other message too.
+  Future<bool> _send(Appointment appointment) async {
+    if (!await _reminders.isStillDue(appointment, _now())) return true;
+    final previous = (await _reminders.current())[appointment.id];
+    final id = previous?.messageId ?? await _gateway.newMessageId();
+    final attempts = previous?.attempts ?? 0;
+
+    Future<void> save(
+      ReminderStatus status, {
+      int? attempts,
+      WhatsAppError? error,
+    }) =>
+        _reminders.save(
+          WhatsAppReminder(
+            appointmentId: appointment.id!,
+            dateTime: appointment.dateTime,
+            status: status,
+            messageId: id,
+            attempts: attempts ?? previous?.attempts ?? 0,
+            error: error?.name,
+            updatedAt: _now(),
+          ),
+        );
+
+    // The id is stored before sending: if the app dies halfway, the next
+    // attempt repeats it and the client doesn't get the message twice.
+    await save(ReminderStatus.sending);
+    try {
+      await _gateway.send(
+        phone: '$countryCode${cubanDigits(appointment.clientPhone)}',
+        text: ReminderTemplate.render(
+          await _preferences.template(),
+          name: appointment.clientName ?? '',
+          dateTime: appointment.dateTime,
+        ),
+        id: id,
+      );
+    } on WhatsAppException catch (e) {
+      switch (e.error) {
+        case WhatsAppError.noWhatsapp:
+          await save(ReminderStatus.failed, error: e.error);
+          return true;
+        case WhatsAppError.rejected:
+          final failed = attempts + 1 >= maxAttempts;
+          await save(
+            failed ? ReminderStatus.failed : ReminderStatus.sending,
+            attempts: attempts + 1,
+            error: e.error,
+          );
+          return failed;
+        default:
+          rethrow;
+      }
+    }
+    await save(ReminderStatus.sent);
+    // Not all at once, like a person would.
+    await _wait(Duration(milliseconds: 3000 + Random().nextInt(4000)));
+    return true;
+  }
+}

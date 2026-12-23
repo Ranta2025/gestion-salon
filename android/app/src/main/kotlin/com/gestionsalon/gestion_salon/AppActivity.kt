@@ -35,6 +35,7 @@ class AppActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        whatsApp = WhatsAppChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestion_salon/brand")
             .setMethodCallHandler { call, result ->
                 val id = call.argument<String>("id")
@@ -61,6 +62,18 @@ class AppActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        whatsApp?.dispose()
+        whatsApp = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    companion object {
+        /** Lets [ReminderWorker] tell an open app to reload. */
+        var whatsApp: WhatsAppChannel? = null
+            private set
     }
 
     private fun appVersion(): Map<String, Any> {

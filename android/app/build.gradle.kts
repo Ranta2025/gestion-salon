@@ -83,6 +83,11 @@ kotlin {
 dependencies {
     // Required by flutter_local_notifications for coreLibraryDesugaringEnabled.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // The WhatsApp client. Compiled by native/whatsapp/build.sh.
+    implementation(files("libs/whatsapp.aar"))
+    // Sends the reminders as soon as there is a connection.
+    implementation("androidx.work:work-runtime:2.11.0")
+    implementation("androidx.concurrent:concurrent-futures:1.1.0")
 }
 
 flutter {

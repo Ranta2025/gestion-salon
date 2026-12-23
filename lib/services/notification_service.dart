@@ -3,6 +3,8 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'whatsapp_gateway.dart';
+
 /// Returns the moment the "24h before" reminder for [appointmentAt] should
 /// fire.
 DateTime scheduleTimeFor(DateTime appointmentAt) =>
@@ -36,6 +38,14 @@ class NotificationService {
   static const String _channelDescription =
       'Recordatorios 24 horas antes de un turno agendado';
 
+  /// Out of the range of the appointment ids.
+  static const int _whatsAppProblemId = 0x7ffffff0;
+
+  static const InitializationSettings _initSettings = InitializationSettings(
+    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    iOS: DarwinInitializationSettings(),
+  );
+
   static Future<void>? _ready;
 
   /// Initializes the plugin, wires the device's local timezone into the
@@ -54,13 +64,7 @@ class NotificationService {
     final timezoneName = (await FlutterTimezone.getLocalTimezone()).identifier;
     tz.setLocalLocation(tz.getLocation(timezoneName));
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosSettings = DarwinInitializationSettings();
-    const initSettings = InitializationSettings(
-      android: androidSettings,
-      iOS: iosSettings,
-    );
-    await _plugin.initialize(settings: initSettings);
+    await _plugin.initialize(settings: _initSettings);
 
     try {
       await _plugin
@@ -138,6 +142,32 @@ class NotificationService {
     );
 
     return notificationId;
+  }
+
+  /// Tells that the WhatsApp reminders stopped going out. It may run in the
+  /// background, where permissions can't be asked for.
+  Future<void> showWhatsAppProblem(WhatsAppError error) async {
+    await _plugin.initialize(settings: _initSettings);
+    await _plugin.show(
+      id: _whatsAppProblemId,
+      title: 'Los recordatorios por WhatsApp no están saliendo',
+      body: switch (error) {
+        WhatsAppError.banned =>
+          'WhatsApp restringió el número. Abrí WhatsApp para ver qué pasó.',
+        WhatsAppError.outdated =>
+          'Hace falta actualizar la app: buscá la nueva versión en Ajustes.',
+        _ => 'WhatsApp se desvinculó. Volvé a vincularlo desde Ajustes.',
+      },
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'whatsapp_problems',
+          'Problemas con WhatsApp',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+        iOS: DarwinNotificationDetails(),
+      ),
+    );
   }
 
   /// Cancels every reminder this app scheduled.

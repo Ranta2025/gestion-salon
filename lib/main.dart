@@ -6,6 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'app.dart';
 import 'services/notification_service.dart';
 import 'services/updater.dart';
+import 'services/whatsapp_gateway.dart';
 import 'state/appointments_controller.dart';
 import 'state/catalog_controller.dart';
 import 'state/clients_controller.dart';
@@ -14,7 +15,11 @@ import 'state/link_controllers.dart';
 import 'state/movements_controller.dart';
 import 'state/settings_controller.dart';
 import 'state/update_controller.dart';
+import 'state/whatsapp_controller.dart';
 import 'ui/screens/splash/splash_screen.dart';
+
+// Android starts it by name: it has to be part of the program.
+export 'services/whatsapp_worker.dart' show whatsappWorker;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,6 +36,7 @@ Future<void> main() async {
   final clients = ClientsController()..refresh();
   final catalogs = CatalogController()..refresh();
   final appointments = AppointmentsController()..refresh();
+  final whatsApp = WhatsAppController(PlatformWhatsApp())..refresh();
 
   // After the initial loads, so they don't trigger each other.
   linkControllers(
@@ -39,7 +45,9 @@ Future<void> main() async {
     clients: clients,
     catalogs: catalogs,
     appointments: appointments,
+    whatsApp: whatsApp,
   );
+  AppLifecycleListener(onResume: whatsApp.refresh);
 
   await SplashScreen.preload(settings.palette);
   runApp(
@@ -51,6 +59,7 @@ Future<void> main() async {
       catalogs: catalogs,
       appointments: appointments,
       updates: UpdateController(PlatformUpdater()),
+      whatsApp: whatsApp,
     ),
   );
 

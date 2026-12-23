@@ -29,11 +29,15 @@ class BackupService {
     'cash_closes',
     'goals',
     'appointments',
+    'whatsapp_reminders',
   ];
 
   /// Added after the first release: files exported before don't have them and
   /// are still valid.
-  static const Set<String> _optionalTables = {'appointments'};
+  static const Set<String> _optionalTables = {
+    'appointments',
+    'whatsapp_reminders',
+  };
 
   /// How the app reads each table: a row these can't read would be stored
   /// and then break every screen that lists it.
@@ -45,6 +49,7 @@ class BackupService {
     'cash_closes': CashClose.fromMap,
     'goals': MonthlyGoal.fromMap,
     'appointments': Appointment.fromMap,
+    'whatsapp_reminders': WhatsAppReminder.fromMap,
   };
 
   static const Map<String, String> _labels = {
@@ -144,6 +149,13 @@ class BackupService {
       } catch (_) {
         throw FormatException('Hay datos dañados en la tabla $table');
       }
+    }
+
+    // They belong to the appointments of this phone: never left for others.
+    if (parsed.containsKey('appointments')) {
+      parsed.putIfAbsent('whatsapp_reminders', () => []);
+    } else {
+      parsed.remove('whatsapp_reminders');
     }
 
     try {

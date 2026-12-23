@@ -6,7 +6,7 @@ import '../models/models.dart';
 
 class AppointmentRepository {
   static const String _select = '''
-    SELECT a.*, c.name AS client_name
+    SELECT a.*, c.name AS client_name, c.phone AS client_phone
     FROM appointments a
     LEFT JOIN clients c ON a.client_id = c.id
   ''';
@@ -32,7 +32,14 @@ class AppointmentRepository {
 
   Future<void> delete(int id) async {
     final db = await AppDatabase.database;
-    await db.delete('appointments', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      await txn.delete(
+        'whatsapp_reminders',
+        where: 'appointment_id = ?',
+        whereArgs: [id],
+      );
+      await txn.delete('appointments', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
   Future<Appointment?> byId(int id, {DatabaseExecutor? executor}) async {
