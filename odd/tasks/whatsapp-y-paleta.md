@@ -21,12 +21,12 @@ Assumptions (not asked by the user):
 
 ## Tasks
 
-- [ ] T1 (S6) Palettes as theme tokens and the selector in Ajustes. Inline.
-- [ ] T2 (S7) Pastel icon and splash, switched with the palette. Inline.
-- [ ] T3 (S3) Go library with whatsmeow, its build script and CI. Inline.
-- [ ] T4 (S1, S2, S5) Reminder rules, storage (schema 7), backup and phone field. Inline.
-- [ ] T5 (S1, S2, S3) Android bridge: linking, exact alarm, worker with network constraint. Inline.
-- [ ] T6 (S3, S4) Screens: linking, template, state on each appointment, manual send. Inline.
+- [x] T1 (S6) Palettes as theme tokens and the selector in Ajustes. Inline. `3d12970`
+- [x] T2 (S7) Pastel icon and splash, switched with the palette. Inline. `3d12970`
+- [x] T3 (S3) Go library with whatsmeow, its build script and CI. Inline. `50b255c`
+- [x] T4 (S1, S2, S5) Reminder rules, storage (schema 7), backup and phone field. Inline. `52e3b58`
+- [x] T5 (S1, S2, S3) Android bridge: linking, exact alarm, worker with network constraint. Inline. `52e3b58`
+- [x] T6 (S3, S4) Screens: linking, template, state on each appointment, manual send. Inline. `1236838`
 - [ ] T7 Verification, review, release.
 
 ## Log
@@ -34,3 +34,7 @@ Assumptions (not asked by the user):
 - L1 (2026-12-23) Original request, verbatim: «la nueva funcionalidad que quiero hacer es esta, implementar envios de whatsapp, la cliente saca cita que se agenda con un dia , el cliente lo agregas con nombre y telefono , osea que tiene lo necesario, dos dias antes osea si es a las 9am dos dias antes a las 9am le manda el mensaje , lo que en cuba el problema de la conexion lo conocemos , cuando llegue la hora el se va a enviar en cuando tenga conexion, ahora ese mensaje es una plantilla , ese plantilla se va a poder definir en algun lugar, escoge el lugar logico tu en diseno estoy matao y tu esas muy duro, todos van a ser +53 asi que el codigo siempre es el mismo no hay que poner selector de codigo solo el numero, otra cosa que quiero que hagas , que pueda cambiar la paleta de colores, vas a introducir una nueva […] los colores pastel y que el icono cambie tambien a color pastel , es color no es un pastel, tu sabes de eso, esa es la idea que tengo»
 - L2 (2026-12-23) Asked how to send, after telling the user that the official API does not deliver to users in Cuba and that unofficial clients can get the number blocked. Answer, verbatim: «mira busca en este repo […] ahi esta un backend que hice y tiene envio de mensaje no se puede usar algo asi , sino la primero pero la idea es que sea automatico».
 - L3 (2026-12-23) That backend links a device, which showed that it works with +53 numbers. This app has no server and no account by the user's decision, so the same kind of client is embedded in the app.
+- L4 (2026-12-23) Checks: 142 tests pass, analyzer without errors or warnings, `go vet` and `go test -race` pass (also against WhatsApp's server, without an account).
+- L5 (2026-12-23) Emulator (Android 16), updated over an older version with 77 clients, all kept: the pastel palette and launcher icon change; with the app killed and in airplane mode the alarm fired at its time, the work waited for the connection, ran once when it came back, and warned once that the account was not linked, keeping the reminder pending.
+- L6 (2026-12-23) Found there: an appointment stored with an unexpected date format set an alarm in the past every 5 seconds. The app never writes that format, but `nextTime` now refuses past alarms.
+- L7 Pending: linking and sending with a real account, which needs the user's phone. Risk: items 1 (schema 7, backup), 4 (background work) and 5 (new native dependency, CI, release script).
