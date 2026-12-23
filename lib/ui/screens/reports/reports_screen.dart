@@ -12,9 +12,11 @@ import '../../../state/catalog_controller.dart';
 import '../../../state/movements_controller.dart';
 import '../../widgets/chart_capture.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/filter_dropdown.dart';
 import '../../widgets/income_expense_pie.dart';
 import '../../widgets/ios_card.dart';
 import '../../widgets/section_title.dart';
+import '../../widgets/totals_row.dart';
 import '../../widgets/trend_chart.dart';
 
 /// Filterable report with PDF/CSV export. Charts are wrapped in
@@ -39,46 +41,55 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   List<Movement> _movements = const [];
   List<MonthPoint> _trend = const [];
+  Totals _totals = Totals.zero;
   bool _loading = true;
+  int _request = 0;
+
+  /// [MovementsController.revision] the report was built from.
+  int? _revision;
   bool _exporting = false;
 
   @override
   void initState() {
     super.initState();
     _range = DateHelpers.currentMonth();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// Movements registered, edited or deleted in another tab must show here
+  /// without having to touch the filters.
+  void _reloadIfStale(int revision) {
+    if (revision == _revision) return;
+    _revision = revision;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   String get _periodLabel => DateHelpers.rangeLabel(_range);
 
-  double get _income => _movements
-      .where((m) => m.isIncome)
-      .fold(0.0, (sum, m) => sum + m.amount);
-
-  double get _expense => _movements
-      .where((m) => !m.isIncome)
-      .fold(0.0, (sum, m) => sum + m.amount);
-
   Future<void> _load() async {
+    final request = ++_request;
     setState(() => _loading = true);
     final movementsRepo = context.read<MovementRepository>();
     final financeRepo = context.read<FinanceRepository>();
-    final results = await Future.wait([
-      movementsRepo.query(
-        filter: MovementFilter(
-          range: _range,
-          type: _type,
-          serviceId: _serviceId,
-          expenseCategoryId: _expenseCategoryId,
-          employee: _employee,
-        ),
-      ),
+    final filter = MovementFilter(
+      range: _range,
+      type: _type,
+      serviceId: _serviceId,
+      expenseCategoryId: _expenseCategoryId,
+      employee: _employee,
+    );
+    final (movements, totals, trend) = await (
+      movementsRepo.query(filter: filter),
+      movementsRepo.totals(filter),
       financeRepo.monthlyTrend(6),
-    ]);
-    if (!mounted) return;
+    ).wait;
+    // A newer filter was chosen meanwhile: its result wins.
+    if (!mounted || request != _request) return;
     setState(() {
-      _movements = results[0] as List<Movement>;
-      _trend = results[1] as List<MonthPoint>;
+      _movements = movements;
+      _totals = totals;
+      _trend = trend;
       _loading = false;
     });
   }
@@ -106,7 +117,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       final trendPng = await captureBoundaryPng(_trendKey);
       await _exporter.sharePdf(
         periodLabel: _periodLabel,
-        totals: Totals(income: _income, expense: _expense),
+        totals: _totals,
         movements: _movements,
         piePng: piePng,
         trendPng: trendPng,
@@ -131,7 +142,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final catalogs = context.watch<CatalogController>();
-    final employees = context.watch<MovementsController>().employees;
+    final movementsController = context.watch<MovementsController>();
+    final employees = movementsController.employees;
+    _reloadIfStale(movementsController.revision);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -150,47 +163,49 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 label: Text(option == null ? 'Todos' : option.labelEs),
                 selected: _type == option,
                 showCheckmark: false,
-                onSelected: (_) => setState(() {
+                onSelected: (_) {
                   _type = option;
                   _serviceId = null;
                   _expenseCategoryId = null;
-                }),
+                  _load();
+                },
               ),
             if (_type == MovementType.income)
-              _dropdown<int>(
+              FilterDropdown<int>(
                 hint: 'Servicio',
                 value: _serviceId,
-                items: [
-                  for (final s in catalogs.services)
-                    DropdownMenuItem(value: s.id, child: Text(s.name)),
-                ],
-                onChanged: (v) => setState(() => _serviceId = v),
+                options: {
+                  for (final s in catalogs.services) s.id!: s.name,
+                },
+                onChanged: (v) {
+                  _serviceId = v;
+                  _load();
+                },
               ),
             if (_type == MovementType.expense)
-              _dropdown<int>(
+              FilterDropdown<int>(
                 hint: 'Categoría',
                 value: _expenseCategoryId,
-                items: [
-                  for (final c in catalogs.expenseCategories)
-                    DropdownMenuItem(value: c.id, child: Text(c.name)),
-                ],
-                onChanged: (v) => setState(() => _expenseCategoryId = v),
+                options: {
+                  for (final c in catalogs.expenseCategories) c.id!: c.name,
+                },
+                onChanged: (v) {
+                  _expenseCategoryId = v;
+                  _load();
+                },
               ),
             if (employees.isNotEmpty)
-              _dropdown<String>(
+              FilterDropdown<String>(
                 hint: 'Empleado',
                 value: _employee,
-                items: [
-                  for (final e in employees)
-                    DropdownMenuItem(value: e, child: Text(e)),
-                ],
-                onChanged: (v) => setState(() => _employee = v),
+                options: {
+                  for (final e in employees) e: e,
+                },
+                onChanged: (v) {
+                  _employee = v;
+                  _load();
+                },
               ),
-            TextButton.icon(
-              icon: const Icon(Icons.filter_alt_outlined, size: 18),
-              label: const Text('Aplicar'),
-              onPressed: _load,
-            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -203,27 +218,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   color: Colors.white,
                   padding: const EdgeInsets.all(8),
                   child: IncomeExpensePie(
-                    income: _income,
-                    expense: _expense,
+                    income: _totals.income,
+                    expense: _totals.expense,
                     size: 180,
                   ),
                 ),
               ),
               const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _total('Ingresos', _income, AppColors.incomeDeep),
-                  _total('Gastos', _expense, AppColors.expenseDeep),
-                  _total(
-                    'Neto',
-                    _income - _expense,
-                    _income - _expense >= 0
-                        ? AppColors.incomeDeep
-                        : AppColors.expenseDeep,
-                  ),
-                ],
-              ),
+              TotalsRow(totals: _totals),
             ],
           ),
         ),
@@ -301,52 +303,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ],
             ),
           ),
-      ],
-    );
-  }
-
-  Widget _dropdown<T>({
-    required String hint,
-    required T? value,
-    required List<DropdownMenuItem<T>> items,
-    required ValueChanged<T?> onChanged,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: AppColors.field,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: DropdownButton<T>(
-        value: value,
-        hint: Text(hint),
-        underline: const SizedBox.shrink(),
-        isDense: true,
-        items: items,
-        onChanged: onChanged,
-      ),
-    );
-  }
-
-  Widget _total(String label, double value, Color color) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11,
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        Text(
-          Formatters.money(value),
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            color: color,
-          ),
-        ),
       ],
     );
   }
