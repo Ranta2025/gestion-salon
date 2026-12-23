@@ -37,12 +37,66 @@ class ReminderRepository {
     return rows.map(Appointment.fromMap).toList();
   }
 
-  /// Whether [appointment] is still due as it was read: it may have been
-  /// moved, cancelled or deleted while others were being sent.
-  Future<bool> isStillDue(Appointment appointment, DateTime now) async =>
-      (await due(now)).any(
-        (a) => a.id == appointment.id && a.dateTime == appointment.dateTime,
-      );
+  /// Writes down that the message [messageId] of [appointment] is about to be
+  /// sent. Returns false, and writes nothing, if the appointment is no longer
+  /// as it was read: it may have been moved, cancelled, deleted or given to
+  /// another client, or the phone corrected, while others were being sent.
+  ///
+  /// This and [settle] run in the worker, on a connection of its own. Each is a
+  /// single statement so the app never has to wait for them.
+  Future<bool> claim(
+    Appointment appointment, {
+    required String messageId,
+    required int attempts,
+    required DateTime now,
+  }) async {
+    final db = await AppDatabase.database;
+    final written = await db.rawUpdate(
+      '''
+      INSERT OR REPLACE INTO whatsapp_reminders(
+        appointment_id, date_time, status, message_id, attempts, updated_at)
+      SELECT a.id, a.date_time, 'sending', ?, ?, ?
+      FROM appointments a JOIN clients c ON a.client_id = c.id
+      WHERE a.id = ? AND a.status = 'scheduled'
+        AND a.date_time = ? AND a.date_time > ?
+        AND a.client_id = ? AND c.phone IS ?
+      ''',
+      [
+        messageId,
+        attempts,
+        DateHelpers.dateTimeKey(now),
+        appointment.id,
+        DateHelpers.dateTimeKey(appointment.dateTime),
+        DateHelpers.dateTimeKey(now),
+        appointment.clientId,
+        appointment.clientPhone,
+      ],
+    );
+    return written > 0;
+  }
+
+  /// Writes down how the message [messageId] ended. It does nothing if its
+  /// record is gone because the appointment changed while it was being sent.
+  Future<void> settle(
+    String messageId,
+    ReminderStatus status, {
+    required int attempts,
+    String? error,
+    required DateTime now,
+  }) async {
+    final db = await AppDatabase.database;
+    await db.update(
+      'whatsapp_reminders',
+      {
+        'status': status.name,
+        'attempts': attempts,
+        'error': error,
+        'updated_at': DateHelpers.dateTimeKey(now),
+      },
+      where: 'message_id = ?',
+      whereArgs: [messageId],
+    );
+  }
 
   /// When the next message that is not due yet has to go out.
   Future<DateTime?> nextTime(DateTime now) async {

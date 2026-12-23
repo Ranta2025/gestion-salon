@@ -22,6 +22,12 @@ class AppointmentRepository {
   /// a `Movement` insert so both writes commit or roll back together).
   Future<void> update(Appointment appointment, {DatabaseExecutor? executor}) async {
     final db = executor ?? await AppDatabase.database;
+    // What was sent to another client says nothing about this one.
+    await db.rawDelete(
+      'DELETE FROM whatsapp_reminders WHERE appointment_id = ? AND EXISTS '
+      '(SELECT 1 FROM appointments WHERE id = ? AND client_id <> ?)',
+      [appointment.id, appointment.id, appointment.clientId],
+    );
     await db.update(
       'appointments',
       appointment.toMap()..remove('created_at'),

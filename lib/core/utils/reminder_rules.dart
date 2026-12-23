@@ -31,11 +31,12 @@ DateTime reminderHorizon(DateTime now) => DateTime(
 const String countryCode = '53';
 
 /// The 8 digits of a Cuban number, or null if [phone] isn't one. Accepts how
-/// numbers were typed before (spaces, dashes, +53).
+/// numbers were typed before (spaces, dashes, +53). None starts with 0 or 1,
+/// unlike what is left of a number of the area code 530 of the United States.
 String? cubanDigits(String? phone) {
   var digits = (phone ?? '').replaceAll(RegExp(r'\D'), '');
   if (digits.length > 8) digits = digits.replaceFirst(RegExp('^(00)?53'), '');
-  return digits.length == 8 ? digits : null;
+  return RegExp(r'^[2-9]\d{7}$').hasMatch(digits) ? digits : null;
 }
 
 /// The message sent to the client. The words in braces are replaced.

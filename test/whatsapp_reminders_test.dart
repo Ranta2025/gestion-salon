@@ -78,7 +78,7 @@ void main() {
       ]) {
         expect(cubanDigits(phone), '52222222', reason: phone);
       }
-      for (final phone in [null, '', '5222', '+34 612 345 678', '522222223']) {
+      for (final phone in [null, '', '5222', '+34 612 345 678', '(530) 555-1234', '522222223']) {
         expect(cubanDigits(phone), isNull, reason: '$phone');
       }
     });
@@ -248,6 +248,96 @@ void main() {
       gateway.connectError = WhatsAppError.banned;
       expect(await run(keepAlive: true), isFalse);
       expect(warnings.last, WhatsAppError.banned);
+    });
+
+    test('changes made while sending are respected', () async {
+      final controller =
+          AppointmentsController(notificationService: SilentNotifications());
+      final at = DateTime(2027, 1, 15, 8);
+      await appointment(at);
+      final given = await appointment(at.add(const Duration(minutes: 1)));
+      final cancelled = await appointment(at.add(const Duration(minutes: 2)));
+      final deleted = await appointment(at.add(const Duration(minutes: 3)));
+      final other = await client('Bea', '53333333');
+      gateway.whileSending = () async {
+        await appointments.update(
+          (await appointments.byId(given))!.copyWith(clientId: other),
+        );
+        await controller.cancel(cancelled);
+        await controller.delete(deleted);
+      };
+      expect(await run(), isTrue);
+      expect(gateway.sent, hasLength(1));
+      expect(await run(), isFalse);
+      expect(gateway.sent.map((m) => m.phone), ['5352222222', '5353333333']);
+    });
+
+    test('moved closer during its own message: no second one', () async {
+      final controller =
+          AppointmentsController(notificationService: SilentNotifications());
+      final real = now = DateTime.now();
+      final id = await appointment(real.add(const Duration(hours: 40)));
+      gateway.whileSending = () async => controller.update(
+            (await appointments.byId(id))!
+                .copyWith(dateTime: real.add(const Duration(hours: 30))),
+            clientName: 'Ana',
+          );
+      await run();
+      await run();
+      expect(gateway.sent, hasLength(1));
+    });
+
+    test('a corrected phone gets the message; the same one does not', () async {
+      final id = await appointment(DateTime(2027, 1, 15, 9));
+      gateway.sendErrors['5352222222'] = WhatsAppError.noWhatsapp;
+      await run();
+      final ana = (await ClientRepository()
+          .byId((await appointments.byId(id))!.clientId))!;
+      Future<void> phone(String value) => ClientRepository().update(
+            Client(
+              id: ana.id,
+              name: ana.name,
+              phone: value,
+              createdAt: ana.createdAt,
+            ),
+          );
+      await phone('54444444');
+      await run();
+      expect(gateway.sent.single.phone, '5354444444');
+      await phone('+53 5444-4444');
+      await run();
+      expect(gateway.sent, hasLength(1));
+    });
+
+    test('another client does not inherit what was sent', () async {
+      final controller =
+          AppointmentsController(notificationService: SilentNotifications());
+      final real = now = DateTime.now();
+      final id = await appointment(real.add(const Duration(hours: 40)));
+      await run();
+      final other = await client('Bea', '53333333');
+      await controller.update(
+        (await appointments.byId(id))!.copyWith(clientId: other),
+        clientName: 'Bea',
+      );
+      // Less than two days left, like an appointment just made.
+      expect((await reminders.current())[id]!.status, ReminderStatus.skipped);
+    });
+
+    test('a busy database does not forget that it was sent', () async {
+      final id = await appointment(DateTime(2027, 1, 15, 9));
+      gateway.whileSending = () => db.execute(
+            'CREATE TRIGGER busy BEFORE UPDATE ON whatsapp_reminders '
+            "BEGIN SELECT RAISE(ABORT, 'locked'); END",
+          );
+      final sender = ReminderSender(
+        gateway: gateway,
+        warn: (error) async => warnings.add(error),
+        wait: (_) => db.execute('DROP TRIGGER IF EXISTS busy'),
+        now: () => now,
+      );
+      expect(await sender.run(), isFalse);
+      expect((await reminders.current())[id]!.status, ReminderStatus.sent);
     });
 
     test('one that becomes due while sending goes out too', () async {
@@ -466,7 +556,8 @@ void main() {
     });
 
     test('an older backup does not inherit reminders of others', () async {
-      await appointment(DateTime(2027, 1, 15, 9));
+      now = DateTime(2031, 1, 13, 9);
+      await appointment(DateTime(2031, 1, 15, 9));
       final backup = (await BackupService().buildBackup()).replaceFirst(
         ',"whatsapp_reminders":[]',
         '',

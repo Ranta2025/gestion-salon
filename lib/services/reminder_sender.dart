@@ -88,31 +88,20 @@ class ReminderSender {
   /// Returns false if it has to be tried again. Throws when the problem is the
   /// account or the connection, which affects every other message too.
   Future<bool> _send(Appointment appointment) async {
-    if (!await _reminders.isStillDue(appointment, _now())) return true;
     final previous = (await _reminders.current())[appointment.id];
     final id = previous?.messageId ?? await _gateway.newMessageId();
     final attempts = previous?.attempts ?? 0;
 
-    Future<void> save(
-      ReminderStatus status, {
-      int? attempts,
-      WhatsAppError? error,
-    }) =>
-        _reminders.save(
-          WhatsAppReminder(
-            appointmentId: appointment.id!,
-            dateTime: appointment.dateTime,
-            status: status,
-            messageId: id,
-            attempts: attempts ?? previous?.attempts ?? 0,
-            error: error?.name,
-            updatedAt: _now(),
-          ),
-        );
-
     // The id is stored before sending: if the app dies halfway, the next
     // attempt repeats it and the client doesn't get the message twice.
-    await save(ReminderStatus.sending);
+    final claimed = await _reminders.claim(
+      appointment,
+      messageId: id,
+      attempts: attempts,
+      now: _now(),
+    );
+    // It changed since it was read: the next run looks at it again.
+    if (!claimed) return false;
     try {
       await _gateway.send(
         phone: '$countryCode${cubanDigits(appointment.clientPhone)}',
@@ -126,23 +115,48 @@ class ReminderSender {
     } on WhatsAppException catch (e) {
       switch (e.error) {
         case WhatsAppError.noWhatsapp:
-          await save(ReminderStatus.failed, error: e.error);
+          await _settle(id, ReminderStatus.failed, attempts, e.error);
           return true;
         case WhatsAppError.rejected:
           final failed = attempts + 1 >= maxAttempts;
-          await save(
+          await _settle(
+            id,
             failed ? ReminderStatus.failed : ReminderStatus.sending,
-            attempts: attempts + 1,
-            error: e.error,
+            attempts + 1,
+            e.error,
           );
           return failed;
         default:
           rethrow;
       }
     }
-    await save(ReminderStatus.sent);
+    await _settle(id, ReminderStatus.sent, attempts);
     // Not all at once, like a person would.
     await _wait(Duration(milliseconds: 3000 + Random().nextInt(4000)));
     return true;
+  }
+
+  /// Insists, because the app may be writing at that moment and forgetting
+  /// that a message went out would send it again.
+  Future<void> _settle(
+    String id,
+    ReminderStatus status,
+    int attempts, [
+    WhatsAppError? error,
+  ]) async {
+    for (var left = 5;; left--) {
+      try {
+        return await _reminders.settle(
+          id,
+          status,
+          attempts: attempts,
+          error: error?.name,
+          now: _now(),
+        );
+      } catch (_) {
+        if (left == 0) rethrow;
+        await _wait(const Duration(seconds: 1));
+      }
+    }
   }
 }

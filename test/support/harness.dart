@@ -55,6 +55,9 @@ class FakeWhatsApp implements WhatsAppGateway {
   /// Errors by phone number.
   final Map<String, WhatsAppError> sendErrors = {};
 
+  /// What the user does in the app while a message is going out.
+  Future<void> Function()? whileSending;
+
   final List<({String phone, String text, String id})> sent = [];
   final List<String> opened = [];
   final List<DateTime?> alarms = [];
@@ -105,6 +108,9 @@ class FakeWhatsApp implements WhatsAppGateway {
     required String text,
     required String id,
   }) async {
+    final meanwhile = whileSending;
+    whileSending = null;
+    await meanwhile?.call();
     final error = sendErrors[phone];
     if (error != null) throw WhatsAppException(error);
     sent.add((phone: phone, text: text, id: id));

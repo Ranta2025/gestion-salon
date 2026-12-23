@@ -282,11 +282,14 @@ func (c *Client) Send(phone, text, id string) error {
 	return classify(err)
 }
 
-// Disconnect closes the connection; the account stays linked.
+// Disconnect closes the connection; the account stays linked. While linking
+// it does nothing: that connection is closed with Cancel.
 func (c *Client) Disconnect() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.wa.Disconnect()
+	if c.wa.Store.ID != nil {
+		c.wa.Disconnect()
+	}
 }
 
 // Unlink removes this device from the account. Without a connection the phone
