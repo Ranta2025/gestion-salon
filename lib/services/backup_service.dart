@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../data/db/app_database.dart';
 import '../data/models/models.dart';
+import '../data/repositories/reminder_repository.dart';
 
 /// Local-only backup: the whole database serialized to one JSON file.
 /// Export shares the file through the OS; import reads a file the user
@@ -29,11 +30,15 @@ class BackupService {
     'cash_closes',
     'goals',
     'appointments',
+    'whatsapp_reminders',
   ];
 
   /// Added after the first release: files exported before don't have them and
   /// are still valid.
-  static const Set<String> _optionalTables = {'appointments'};
+  static const Set<String> _optionalTables = {
+    'appointments',
+    'whatsapp_reminders',
+  };
 
   /// How the app reads each table: a row these can't read would be stored
   /// and then break every screen that lists it.
@@ -45,6 +50,7 @@ class BackupService {
     'cash_closes': CashClose.fromMap,
     'goals': MonthlyGoal.fromMap,
     'appointments': Appointment.fromMap,
+    'whatsapp_reminders': WhatsAppReminder.fromMap,
   };
 
   static const Map<String, String> _labels = {
@@ -146,6 +152,13 @@ class BackupService {
       }
     }
 
+    // They belong to the appointments of this phone: never left for others.
+    if (parsed.containsKey('appointments')) {
+      parsed.putIfAbsent('whatsapp_reminders', () => []);
+    } else {
+      parsed.remove('whatsapp_reminders');
+    }
+
     try {
       await _replaceData(parsed);
     } on DatabaseException catch (e) {
@@ -189,6 +202,8 @@ class BackupService {
 
       if (keepsAppointments) await _relinkAppointments(txn, previousClients);
     });
+    // Right away, before anything else can send the ones already late.
+    await ReminderRepository().skipOverdue(DateTime.now());
   }
 
   /// A file without appointments leaves the current ones in place, but the

@@ -15,12 +15,12 @@ class ExpenseCategoryPie extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (slices.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
         child: Text(
           'Sin gastos en este período',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: context.colors.textSecondary),
         ),
       );
     }
@@ -41,7 +41,7 @@ class ExpenseCategoryPie extends StatelessWidget {
                 for (var i = 0; i < slices.length; i++)
                   PieChartSectionData(
                     value: slices[i].total,
-                    color: AppColors.categoryColor(i),
+                    color: context.colors.category(i),
                     showTitle: false,
                     radius: size * 0.2,
                   ),
@@ -59,7 +59,7 @@ class ExpenseCategoryPie extends StatelessWidget {
                   width: 10,
                   height: 10,
                   decoration: BoxDecoration(
-                    color: AppColors.categoryColor(i),
+                    color: context.colors.category(i),
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -74,9 +74,9 @@ class ExpenseCategoryPie extends StatelessWidget {
                 Text(
                   '${Formatters.money(slices[i].total)} '
                   '(${Formatters.percent(slices[i].total / total * 100)})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: context.colors.textSecondary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

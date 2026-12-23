@@ -110,17 +110,17 @@ class _ClientSheetState extends State<_ClientSheet> {
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: AppColors.accentDeep,
+                      leading: CircleAvatar(
+                        backgroundColor: context.colors.accentDeep,
                         child: Icon(Icons.person_add_alt, color: Colors.white),
                       ),
                       title: Text(
                         _query.trim().isEmpty
                             ? 'Nuevo cliente'
                             : 'Crear “${_query.trim()}”',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          color: AppColors.accentDeep,
+                          color: context.colors.accentDeep,
                         ),
                       ),
                       onTap: _create,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestion_salon/core/theme/app_palette.dart';
 import 'package:gestion_salon/core/utils/date_helpers.dart';
 import 'package:gestion_salon/core/utils/formatters.dart';
 import 'package:gestion_salon/data/models/models.dart';
@@ -117,7 +118,7 @@ void main() {
   });
 
   testWidgets('the splash covers Inicio until it is drawn', (tester) async {
-    await tester.runAsync(SplashScreen.preload);
+    await tester.runAsync(() => SplashScreen.preload(AppPalette.petrol));
     final h = (await tester.runAsync(AppHarness.create))!;
     await tester.runAsync(h.refreshAll);
     await tester.pumpWidget(h.app);
@@ -269,8 +270,12 @@ void main() {
 
     await tester.tap(find.byTooltip('Ajustes'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Restaurar un respaldo'), 200);
+    await tester.pumpAndSettle();
     await tapText(tester, 'Restaurar un respaldo');
     await tapText(tester, 'Elegir archivo');
+    // The restore, and then every screen that reloads because of it.
+    await settle(tester);
     await settle(tester);
 
     expect(find.textContaining('Datos restaurados'), findsOneWidget);

@@ -155,7 +155,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
               if (client.phone != null)
                 SelectableText(
                   client.phone!,
-                  style: const TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: context.colors.textSecondary),
                 ),
               const SizedBox(height: 16),
               Row(
@@ -200,7 +200,8 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
             Expanded(
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.incomeDeep,
+                  backgroundColor: context.colors.incomeDeep,
+                  foregroundColor: Colors.white,
                 ),
                 icon: const Icon(Icons.payments_outlined),
                 label: const Text('Cobrar'),
@@ -246,7 +247,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
             label,
             textAlign: TextAlign.center,
             style:
-                const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                TextStyle(fontSize: 12, color: context.colors.textSecondary),
           ),
         ],
       ),

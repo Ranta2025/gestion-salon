@@ -2,7 +2,7 @@
 
 App móvil para la administración financiera de un salón de belleza: registro de
 ingresos y gastos diarios, clientes, catálogos, citas, reportes, cierre de caja
-y metas mensuales, en Android y iOS. Funciona 100 % sin internet y sin cuenta: los
+y metas mensuales, en Android y iOS. Funciona sin internet y sin cuenta: los
 datos se guardan solo en el teléfono.
 
 > Idioma de la app: español. Código, identificadores y comentarios: inglés.
@@ -24,6 +24,10 @@ datos se guardan solo en el teléfono.
   agendar o cobrar.
 - **Citas**: pendientes e historial agrupados por día, cobro directo desde la
   lista y recordatorios por notificación local.
+- **Recordatorios por WhatsApp** (Android): dos días antes de cada cita, a la
+  misma hora, el cliente recibe un mensaje con el texto que se define en
+  Ajustes. Si no hay conexión, sale en cuanto vuelve.
+- **Colores**: paletas Petróleo y Pastel, cada una con su ícono.
 - **Reportes**: filtros por rango de fechas, categoría, empleada y tipo
   (ingreso/gasto), con totales y exportación a **PDF** (título, período,
   gráfico y tabla) y **CSV** compatible con Excel. Todo generado localmente.
@@ -49,8 +53,21 @@ datos se guardan solo en el teléfono.
 | Formato   | intl (locale `es`) |
 | Notifs.   | flutter_local_notifications + timezone |
 
-La única conexión es la del botón «Buscar actualizaciones» de Ajustes (Android),
-que consulta los releases de este repositorio. No se envía ningún dato.
+La app se conecta solo para dos cosas, las dos en Android: el botón «Buscar
+actualizaciones», que consulta los releases de este repositorio, y los
+recordatorios por WhatsApp, si se vincula un número.
+
+### Cómo funcionan los recordatorios
+
+La app se vincula como un dispositivo más de la cuenta, igual que WhatsApp Web,
+con la librería [whatsmeow](https://github.com/tulir/whatsmeow) compilada dentro
+de la app. No hay servidor: el teléfono manda los mensajes directamente. No es
+una vía oficial y WhatsApp puede restringir el número, así que conviene usar uno
+que no sea personal. El teléfono de ese número tiene que abrir WhatsApp al menos
+cada 14 días o la vinculación se pierde; la app avisa cuando eso pasa.
+
+Una cita agendada con menos de dos días no recibe recordatorio automático: desde
+la cita se puede abrir el chat con el mensaje ya escrito.
 
 ## Arquitectura
 
@@ -101,11 +118,13 @@ test/
 
 - Flutter 3.47+ (probado con 3.47.4) y Dart 3.13+
 - Android SDK / Xcode para compilar en cada plataforma
+- Para Android, además: Go, el NDK y un JDK, para la librería de WhatsApp
 
 ## Instalación y ejecución
 
 ```bash
 flutter pub get
+native/whatsapp/build.sh  # Una vez, solo para Android
 flutter run
 ```
 

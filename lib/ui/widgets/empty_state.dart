@@ -26,14 +26,14 @@ class EmptyState extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 36,
-            backgroundColor: AppColors.accent.withValues(alpha: 0.25),
-            child: Icon(icon, size: 34, color: AppColors.accentDeep),
+            backgroundColor: context.colors.accent.withValues(alpha: 0.25),
+            child: Icon(icon, size: 34, color: context.colors.accentDeep),
           ),
           const SizedBox(height: 16),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: context.colors.textSecondary),
           ),
           if (onAction != null) ...[
             const SizedBox(height: 12),

@@ -6,7 +6,7 @@ import '../models/models.dart';
 
 class AppointmentRepository {
   static const String _select = '''
-    SELECT a.*, c.name AS client_name
+    SELECT a.*, c.name AS client_name, c.phone AS client_phone
     FROM appointments a
     LEFT JOIN clients c ON a.client_id = c.id
   ''';
@@ -21,8 +21,18 @@ class AppointmentRepository {
   /// transaction (e.g. `AppointmentsController.complete()` pairs this with
   /// a `Movement` insert so both writes commit or roll back together).
   Future<void> update(Appointment appointment, {DatabaseExecutor? executor}) async {
-    final db = executor ?? await AppDatabase.database;
-    await db.update(
+    if (executor == null) {
+      // Together, so nothing is sent to the old client between the two.
+      final db = await AppDatabase.database;
+      return db.transaction((txn) => update(appointment, executor: txn));
+    }
+    // What was sent to another client says nothing about this one.
+    await executor.rawDelete(
+      'DELETE FROM whatsapp_reminders WHERE appointment_id = ? AND EXISTS '
+      '(SELECT 1 FROM appointments WHERE id = ? AND client_id <> ?)',
+      [appointment.id, appointment.id, appointment.clientId],
+    );
+    await executor.update(
       'appointments',
       appointment.toMap()..remove('created_at'),
       where: 'id = ?',
@@ -32,7 +42,14 @@ class AppointmentRepository {
 
   Future<void> delete(int id) async {
     final db = await AppDatabase.database;
-    await db.delete('appointments', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      await txn.delete(
+        'whatsapp_reminders',
+        where: 'appointment_id = ?',
+        whereArgs: [id],
+      );
+      await txn.delete('appointments', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
   Future<Appointment?> byId(int id, {DatabaseExecutor? executor}) async {

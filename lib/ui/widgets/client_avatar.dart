@@ -14,13 +14,13 @@ class ClientAvatar extends StatelessWidget {
     final initial = name.trim().characters.firstOrNull ?? '?';
     return CircleAvatar(
       radius: radius,
-      backgroundColor: AppColors.accent,
+      backgroundColor: context.colors.accent,
       child: Text(
         initial.toUpperCase(),
         style: TextStyle(
           fontSize: radius * 0.8,
           fontWeight: FontWeight.w700,
-          color: AppColors.accentDeep,
+          color: context.colors.accentDeep,
         ),
       ),
     );

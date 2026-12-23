@@ -16,13 +16,12 @@ class SplashScreen extends StatefulWidget {
 
   const SplashScreen({super.key, required this.onDone});
 
-  static const ImageProvider _mark = AssetImage('assets/icon/splash_mark.png');
-
-  /// Decodes the mark, to be awaited before `runApp`. Images load in the
+  /// Decodes the mark of [palette], to be awaited before `runApp`. Images load in the
   /// background: without this the first frame lacks it and it blinks.
-  static Future<void> preload() {
+  static Future<void> preload(AppPalette palette) {
     final done = Completer<void>();
-    final stream = _mark.resolve(ImageConfiguration.empty);
+    final stream =
+        AssetImage(palette.brandMark).resolve(ImageConfiguration.empty);
     late final ImageStreamListener listener;
     void finish() {
       if (!done.isCompleted) done.complete();
@@ -81,21 +80,24 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: colors.brand.computeLuminance() > 0.4
+          ? SystemUiOverlayStyle.dark
+          : SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: AppColors.accentDeep,
+        backgroundColor: colors.brand,
         body: Stack(
           fit: StackFit.expand,
           children: [
             FadeTransition(
               opacity: _entrance,
-              child: const DecoratedBox(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: AppColors.brandGradient,
+                    colors: colors.brandGradient,
                   ),
                 ),
               ),
@@ -104,8 +106,8 @@ class _SplashScreenState extends State<SplashScreen>
             Column(
               children: [
                 const Spacer(),
-                const Image(
-                  image: SplashScreen._mark,
+                Image(
+                  image: AssetImage(colors.brandMark),
                   width: _markSize,
                   height: _markSize,
                 ),
@@ -140,13 +142,13 @@ class _Caption extends StatelessWidget {
     return Column(
       children: [
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'Gestión Salón',
           style: TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.5,
-            color: Colors.white,
+            color: context.colors.onBrand,
           ),
         ),
         const SizedBox(height: 24),
@@ -158,8 +160,8 @@ class _Caption extends StatelessWidget {
               value: progress.value,
               minHeight: 4,
               borderRadius: BorderRadius.circular(4),
-              color: AppColors.goal,
-              backgroundColor: Colors.white.withValues(alpha: 0.2),
+              color: context.colors.goal,
+              backgroundColor: context.colors.onBrand.withValues(alpha: 0.2),
               semanticsLabel: 'Cargando',
             ),
           ),

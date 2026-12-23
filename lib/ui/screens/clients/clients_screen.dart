@@ -130,10 +130,10 @@ class _ClientCard extends StatelessWidget {
             ? null
             : Text(
                 phone,
-                style: const TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(color: context.colors.textSecondary),
               ),
         trailing:
-            const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+            Icon(Icons.chevron_right, color: context.colors.textSecondary),
       ),
     );
   }

@@ -88,10 +88,10 @@ class CatalogsScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Catálogos'),
-          bottom: const TabBar(
-            labelColor: AppColors.accentDeep,
-            unselectedLabelColor: AppColors.textSecondary,
-            indicatorColor: AppColors.accentDeep,
+          bottom: TabBar(
+            labelColor: context.colors.accentDeep,
+            unselectedLabelColor: context.colors.textSecondary,
+            indicatorColor: context.colors.accentDeep,
             tabs: [
               Tab(text: 'Servicios'),
               Tab(text: 'Categorías de gasto'),
@@ -208,21 +208,21 @@ class _CatalogTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontWeight: FontWeight.w600,
-            color: active ? AppColors.textPrimary : AppColors.textSecondary,
+            color: active ? context.colors.textPrimary : context.colors.textSecondary,
           ),
         ),
         subtitle: subtitle == null
             ? null
             : Text(
                 subtitle,
-                style: const TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(color: context.colors.textSecondary),
               ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Switch(
               value: active,
-              activeTrackColor: AppColors.incomeDeep,
+              activeTrackColor: context.colors.incomeDeep,
               onChanged: (_) => onToggle(),
             ),
             IconButton(

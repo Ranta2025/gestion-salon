@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Only for the updater in Ajustes: it asks GitHub for a newer release and
-         hands the APK to the system installer. Everything else works offline. -->
+    <!-- For the updater in Ajustes, which asks GitHub for a newer release and
+         hands the APK to the system installer, and for the WhatsApp reminders,
+         if the user links an account. Everything else works offline. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Required by flutter_local_notifications to reschedule notifications after a reboot. -->
@@ -8,6 +9,8 @@
     <!-- Required by flutter_local_notifications to schedule notifications with exact timing
          (Android 14+ requires the user to grant this via requestExactAlarmsPermission()). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- LinkService, and ReminderWorker before Android 12. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <!-- Required on Android 13+ to display notifications; requested at runtime in Dart. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
@@ -15,7 +18,7 @@
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity
-            android:name=".MainActivity"
+            android:name=".AppActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
@@ -31,11 +34,31 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+        </activity>
+        <!-- One launcher entry per palette; only one is enabled at a time (see
+             BrandIcon.kt). The default keeps the name the activity had until
+             1.2.0, so updating doesn't remove the icon from the home screen. -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:exported="true"
+            android:icon="@mipmap/launcher_icon"
+            android:targetActivity=".AppActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".PastelLauncher"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/launcher_icon_pastel"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -51,6 +74,20 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+        <!-- WhatsApp reminders (ReminderScheduler.kt, LinkService.kt). -->
+        <service
+            android:name=".LinkService"
+            android:exported="false"
+            android:foregroundServiceType="shortService"/>
+        <receiver android:exported="false" android:name=".ReminderReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
             </intent-filter>
         </receiver>
         <provider

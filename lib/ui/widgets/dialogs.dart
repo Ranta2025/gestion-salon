@@ -28,7 +28,10 @@ Future<bool> confirmDialog(
           child: const Text('Cancelar'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.expenseDeep),
+          style: FilledButton.styleFrom(
+            backgroundColor: context.colors.expenseDeep,
+            foregroundColor: Colors.white,
+          ),
           onPressed: () => Navigator.pop(dialogContext, true),
           child: Text(confirmLabel),
         ),

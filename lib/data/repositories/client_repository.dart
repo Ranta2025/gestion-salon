@@ -1,4 +1,5 @@
 import '../../core/utils/client_search.dart';
+import '../../core/utils/reminder_rules.dart';
 import '../db/app_database.dart';
 import '../models/models.dart';
 import 'movement_repository.dart';
@@ -14,12 +15,32 @@ class ClientRepository {
 
   Future<void> update(Client client) async {
     final db = await AppDatabase.database;
-    await db.update(
-      'clients',
-      client.toMap(),
-      where: 'id = ?',
-      whereArgs: [client.id],
-    );
+    await db.transaction((txn) async {
+      final before = await txn.query(
+        'clients',
+        columns: ['phone'],
+        where: 'id = ?',
+        whereArgs: [client.id],
+      );
+      final old = cubanDigits(before.firstOrNull?['phone'] as String?);
+      final phone = cubanDigits(client.phone);
+      if (old != null && phone != null && old != phone) {
+        // The reminders went to the wrong number: they go out again. Not when
+        // it is only missing for a while: it may come back unchanged.
+        await txn.rawDelete(
+          "DELETE FROM whatsapp_reminders WHERE status <> 'skipped' AND "
+          'appointment_id IN (SELECT id FROM appointments '
+          "WHERE client_id = ? AND status = 'scheduled')",
+          [client.id],
+        );
+      }
+      await txn.update(
+        'clients',
+        client.toMap(),
+        where: 'id = ?',
+        whereArgs: [client.id],
+      );
+    });
   }
 
   Future<void> delete(int id) async {

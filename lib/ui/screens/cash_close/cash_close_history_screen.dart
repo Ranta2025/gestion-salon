@@ -75,7 +75,7 @@ class _CloseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final note = close.note;
-    const secondary = TextStyle(fontSize: 12, color: AppColors.textSecondary);
+    final secondary = TextStyle(fontSize: 12, color: context.colors.textSecondary);
     return IosCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,8 +95,8 @@ class _CloseCard extends StatelessWidget {
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                   color: close.net >= 0
-                      ? AppColors.incomeDeep
-                      : AppColors.expenseDeep,
+                      ? context.colors.incomeDeep
+                      : context.colors.expenseDeep,
                 ),
               ),
             ],

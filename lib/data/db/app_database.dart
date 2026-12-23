@@ -10,12 +10,24 @@ class AppDatabase {
   AppDatabase._();
 
   static const String _dbName = 'gestion_salon.db';
-  static const int _dbVersion = 6;
+  static const int _dbVersion = 7;
 
   /// The open is memoized as a future, not as its result: every controller
   /// loads at launch, so several callers ask for the database before the
   /// first open finishes and all of them must share that one open.
   static Future<Database>? _opening;
+
+  /// The background sender runs in its own isolate, next to the app. A
+  /// connection shared by both would mix their transactions.
+  static bool _ownConnection = false;
+
+  static void useOwnConnection() => _ownConnection = true;
+
+  static Future<void> close() async {
+    final opening = _opening;
+    _opening = null;
+    await (await opening)?.close();
+  }
 
   static Future<Database> get database async {
     final opening = _opening ??= _open();
@@ -44,6 +56,7 @@ class AppDatabase {
   /// what version 1 didn't have yet.
   static Future<void> createV1SchemaForTest(Database db) async {
     await _onCreate(db, 1);
+    await db.execute('DROP TABLE whatsapp_reminders');
     await db.execute('DROP INDEX IF EXISTS idx_appointments_date_time');
     await db.execute('DROP TABLE IF EXISTS appointments');
   }
@@ -64,6 +77,7 @@ class AppDatabase {
   /// the one table that needs an earlier shape).
   static Future<void> createV2SchemaForTest(Database db) async {
     await _onCreate(db, 2);
+    await db.execute('DROP TABLE whatsapp_reminders');
     await db.execute('DROP INDEX IF EXISTS idx_appointments_date_time');
     await db.execute('DROP TABLE IF EXISTS appointments');
     await db.execute('''
@@ -89,6 +103,7 @@ class AppDatabase {
       version: _dbVersion,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
+      singleInstance: !_ownConnection,
     );
   }
 
@@ -146,7 +161,22 @@ class AppDatabase {
         );
       }
     }
+    if (oldVersion < 7) await _createReminders(db);
   }
+
+  /// State of the WhatsApp message of each appointment (version 7).
+  static Future<void> _createReminders(Database db) => db.execute('''
+      CREATE TABLE IF NOT EXISTS whatsapp_reminders(
+        appointment_id INTEGER PRIMARY KEY,
+        date_time TEXT NOT NULL,
+        status TEXT NOT NULL
+          CHECK(status IN ('sending','sent','failed','skipped')),
+        message_id TEXT,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        error TEXT,
+        updated_at TEXT NOT NULL
+      )
+    ''');
 
   /// Indexes that let the aggregates of every refresh be answered from the
   /// index alone, without reading the whole `movements` table (version 5).
@@ -239,6 +269,8 @@ class AppDatabase {
     await db.execute(
       'CREATE INDEX idx_appointments_date_time ON appointments(date_time)',
     );
+
+    await _createReminders(db);
 
     await db.execute('''
       CREATE TABLE cash_closes(

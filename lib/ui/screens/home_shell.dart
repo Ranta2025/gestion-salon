@@ -95,7 +95,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               ActionTile(
                 icon: Icons.arrow_upward,
                 label: 'Ingreso',
-                color: AppColors.incomeDeep,
+                color: context.colors.incomeDeep,
                 onTap: () =>
                     Navigator.pop(sheetContext, const MovementFormScreen()),
               ),
@@ -103,7 +103,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               ActionTile(
                 icon: Icons.arrow_downward,
                 label: 'Gasto',
-                color: AppColors.expenseDeep,
+                color: context.colors.expenseDeep,
                 onTap: () => Navigator.pop(
                   sheetContext,
                   const MovementFormScreen(initialType: MovementType.expense),
@@ -113,7 +113,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               ActionTile(
                 icon: Icons.event_available_outlined,
                 label: 'Cita',
-                color: AppColors.accentDeep,
+                color: context.colors.accentDeep,
                 onTap: () =>
                     Navigator.pop(sheetContext, const AppointmentFormScreen()),
               ),
@@ -203,8 +203,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ),
         floatingActionButton: _buildFab(),
         bottomNavigationBar: DecoratedBox(
-          decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: AppColors.line)),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: context.colors.line)),
           ),
           child: BottomNavigationBar(
             currentIndex: _tab.index,

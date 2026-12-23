@@ -28,8 +28,8 @@ class MovementTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isIncome = movement.isIncome;
-    final color = isIncome ? AppColors.incomeDeep : AppColors.expenseDeep;
-    final bg = isIncome ? AppColors.income : AppColors.expense;
+    final color = isIncome ? context.colors.incomeDeep : context.colors.expenseDeep;
+    final bg = isIncome ? context.colors.income : context.colors.expense;
 
     final subtitleParts = <String>[
       showDate
@@ -64,7 +64,7 @@ class MovementTile extends StatelessWidget {
       ),
       subtitle: Text(
         subtitleParts.join(' · '),
-        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+        style: TextStyle(color: context.colors.textSecondary, fontSize: 12),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

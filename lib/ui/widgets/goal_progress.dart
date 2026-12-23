@@ -22,19 +22,19 @@ class GoalProgress extends StatelessWidget {
       return InkWell(
         onTap: onSetGoal,
         borderRadius: BorderRadius.circular(12),
-        child: const Padding(
+        child: Padding(
           padding: EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
-              Icon(Icons.flag_outlined, color: AppColors.accentDeep),
+              Icon(Icons.flag_outlined, color: context.colors.accentDeep),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Definí una meta mensual de ingresos para ver tu progreso',
-                  style: TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: context.colors.textSecondary),
                 ),
               ),
-              Icon(Icons.chevron_right, color: AppColors.textSecondary),
+              Icon(Icons.chevron_right, color: context.colors.textSecondary),
             ],
           ),
         ),
@@ -67,8 +67,8 @@ class GoalProgress extends StatelessWidget {
           child: LinearProgressIndicator(
             value: progress,
             minHeight: 10,
-            backgroundColor: AppColors.field,
-            valueColor: const AlwaysStoppedAnimation(AppColors.goal),
+            backgroundColor: context.colors.field,
+            valueColor: AlwaysStoppedAnimation(context.colors.goal),
           ),
         ),
         const SizedBox(height: 6),
@@ -77,9 +77,9 @@ class GoalProgress extends StatelessWidget {
               ? '${Formatters.money(current)} de ${Formatters.money(goal!)}'
               : '${Formatters.money(current)} de ${Formatters.money(goal!)} · '
                   'faltan ${Formatters.money(goal! - current)}',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            color: AppColors.textSecondary,
+            color: context.colors.textSecondary,
           ),
         ),
       ],

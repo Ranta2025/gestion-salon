@@ -52,3 +52,7 @@ app.*.map.json
 # Local tooling caches (not project source)
 .atl/
 .codegraph/
+
+# Compiled by native/whatsapp/build.sh
+/android/app/libs/
+/android/.kotlin/

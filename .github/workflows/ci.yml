@@ -30,6 +30,22 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
 
+  whatsapp:
+    name: Test the WhatsApp library
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: native/whatsapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/whatsapp/go.mod
+          cache-dependency-path: native/whatsapp/go.sum
+      - run: go vet .
+      - run: go test .
+
   apk:
     name: Build Android APK
     runs-on: ubuntu-latest
@@ -41,6 +57,12 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/whatsapp/go.mod
+          cache-dependency-path: native/whatsapp/go.sum
+      - name: Compile the WhatsApp library
+        run: native/whatsapp/build.sh
       - name: Set up Flutter
         run: |
           git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"

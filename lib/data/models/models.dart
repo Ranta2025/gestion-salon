@@ -174,8 +174,9 @@ class Appointment {
   final DateTime createdAt;
   final AppointmentStatus status;
 
-  // Display-only join field.
+  // Display-only join fields.
   final String? clientName;
+  final String? clientPhone;
 
   const Appointment({
     this.id,
@@ -186,6 +187,7 @@ class Appointment {
     required this.createdAt,
     this.status = AppointmentStatus.scheduled,
     this.clientName,
+    this.clientPhone,
   });
 
   Map<String, Object?> toMap() => {
@@ -207,6 +209,7 @@ class Appointment {
         createdAt: DateTime.parse(map['created_at'] as String),
         status: AppointmentStatusX.fromDb(map['status'] as String),
         clientName: map['client_name'] as String?,
+        clientPhone: map['client_phone'] as String?,
       );
 
   Appointment copyWith({
@@ -228,6 +231,60 @@ class Appointment {
         createdAt: createdAt ?? this.createdAt,
         status: status ?? this.status,
         clientName: clientName ?? this.clientName,
+        clientPhone: clientPhone,
+      );
+}
+
+/// `sending` is not final: it was tried and has to be tried again.
+enum ReminderStatus { sending, sent, failed, skipped }
+
+/// What happened with the WhatsApp message of an appointment. There is none
+/// until it is first tried.
+///
+/// It belongs to the date the appointment had: moving the appointment leaves
+/// this record behind and the new date gets its own reminder.
+class WhatsAppReminder {
+  final int appointmentId;
+  final DateTime dateTime;
+  final ReminderStatus status;
+
+  /// Repeated on every attempt, so the client never gets the message twice.
+  final String? messageId;
+  final int attempts;
+
+  /// Code of the failure (see `WhatsAppError`).
+  final String? error;
+  final DateTime updatedAt;
+
+  const WhatsAppReminder({
+    required this.appointmentId,
+    required this.dateTime,
+    required this.status,
+    this.messageId,
+    this.attempts = 0,
+    this.error,
+    required this.updatedAt,
+  });
+
+  Map<String, Object?> toMap() => {
+        'appointment_id': appointmentId,
+        'date_time': DateHelpers.dateTimeKey(dateTime),
+        'status': status.name,
+        'message_id': messageId,
+        'attempts': attempts,
+        'error': error,
+        'updated_at': DateHelpers.dateTimeKey(updatedAt),
+      };
+
+  factory WhatsAppReminder.fromMap(Map<String, Object?> map) =>
+      WhatsAppReminder(
+        appointmentId: map['appointment_id'] as int,
+        dateTime: DateTime.parse(map['date_time'] as String),
+        status: ReminderStatus.values.byName(map['status'] as String),
+        messageId: map['message_id'] as String?,
+        attempts: map['attempts'] as int,
+        error: map['error'] as String?,
+        updatedAt: DateTime.parse(map['updated_at'] as String),
       );
 }
 
