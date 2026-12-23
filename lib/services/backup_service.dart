@@ -22,19 +22,28 @@ class BackupService {
     'movements',
     'cash_closes',
     'goals',
+    'appointments',
   ];
 
-  Future<String> exportBackup() async {
+  /// Tables added after the first release of the format. A backup made before
+  /// they existed is still valid, so a missing one is read as empty.
+  static const Set<String> _optionalTables = {'appointments'};
+
+  /// The whole database as a JSON document.
+  Future<String> buildBackup() async {
     final db = await AppDatabase.database;
-    final data = <String, Object?>{
+    return const JsonEncoder.withIndent('  ').convert({
       'format': format,
       'version': backupVersion,
       'exported_at': DateTime.now().toIso8601String(),
       'tables': {
         for (final table in _tables) table: await db.query(table),
       },
-    };
+    });
+  }
 
+  Future<String> exportBackup() async {
+    final content = await buildBackup();
     final dir = await getTemporaryDirectory();
     final stamp = DateTime.now()
         .toIso8601String()
@@ -42,7 +51,7 @@ class BackupService {
         .replaceAll('.', '')
         .substring(0, 15);
     final file = File('${dir.path}/gestion_salon_backup_$stamp.json');
-    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(data));
+    await file.writeAsString(content);
 
     await SharePlus.instance.share(
       ShareParams(
@@ -53,19 +62,24 @@ class BackupService {
     return file.path;
   }
 
-  /// Returns a human-readable summary on success.
-  /// Throws [FormatException] on invalid files; existing data is only
-  /// touched after the whole payload validates.
-  Future<String> importBackup() async {
+  /// Restores the file the user picks. Returns a human-readable summary, or
+  /// `null` if no file was picked.
+  Future<String?> importBackup() async {
     final picked = await FilePicker.pickFile(
       dialogTitle: 'Elegí tu archivo de respaldo',
       type: FileType.custom,
       allowedExtensions: ['json'],
     );
     final path = picked?.path;
-    if (path == null) return 'Restauración cancelada';
+    if (path == null) return null;
 
-    final raw = await File(path).readAsString();
+    return restoreBackup(await File(path).readAsString());
+  }
+
+  /// Replaces every table with the content of [raw].
+  /// Throws [FormatException] on invalid files; existing data is only
+  /// touched after the whole payload validates.
+  Future<String> restoreBackup(String raw) async {
     final decoded = jsonDecode(raw);
     if (decoded is! Map<String, Object?>) {
       throw const FormatException('El archivo no es un respaldo válido');
@@ -86,7 +100,8 @@ class BackupService {
     // Validate every table before mutating anything.
     final parsed = <String, List<Map<String, Object?>>>{};
     for (final table in _tables) {
-      final rows = tables[table];
+      final rows = tables[table] ??
+          (_optionalTables.contains(table) ? const <Object?>[] : null);
       if (rows is! List) {
         throw FormatException('Tabla faltante o inválida: $table');
       }
@@ -102,13 +117,15 @@ class BackupService {
         await txn.delete(table);
       }
       for (final table in _tables) {
+        final batch = txn.batch();
         for (final row in parsed[table]!) {
-          await txn.insert(
+          batch.insert(
             table,
             row,
             conflictAlgorithm: ConflictAlgorithm.replace,
           );
         }
+        await batch.commit(noResult: true);
       }
     });
 

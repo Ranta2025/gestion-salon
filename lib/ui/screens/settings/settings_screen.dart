@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../state/appointments_controller.dart';
+import '../../../state/catalog_controller.dart';
+import '../../../state/clients_controller.dart';
+import '../../../state/dashboard_controller.dart';
+import '../../../state/movements_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../widgets/ios_card.dart';
 import '../../widgets/section_title.dart';
@@ -60,6 +65,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
       );
     }
+  }
+
+  /// Every screen keeps its data in memory, so after a restore they all have
+  /// to load the restored one.
+  Future<void> _reloadEverything() async {
+    final appointments = context.read<AppointmentsController>();
+    await Future.wait([
+      context.read<DashboardController>().refresh(),
+      context.read<MovementsController>().refresh(),
+      context.read<ClientsController>().refresh(),
+      context.read<CatalogController>().refresh(),
+    ]);
+    await appointments.rescheduleReminders();
   }
 
   @override
@@ -159,7 +177,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onPressed: controller.busy
                           ? null
                           : () => _runBackupAction(
-                                controller.importBackup,
+                                () => controller.importBackup(
+                                  onRestored: _reloadEverything,
+                                ),
                               ),
                     ),
                   ),

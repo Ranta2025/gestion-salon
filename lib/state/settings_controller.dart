@@ -41,7 +41,17 @@ class SettingsController extends ChangeNotifier {
         },
       );
 
-  Future<void> importBackup() => _run(_backup.importBackup);
+  /// Restores a backup and, only if data changed, runs [onRestored] so the
+  /// rest of the app shows it.
+  Future<void> importBackup({
+    required Future<void> Function() onRestored,
+  }) =>
+      _run(() async {
+        final summary = await _backup.importBackup();
+        if (summary == null) return 'Restauración cancelada';
+        await onRestored();
+        return summary;
+      });
 
   Future<void> _run(Future<String> Function() action) async {
     busy = true;
