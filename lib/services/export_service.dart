@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -20,11 +21,10 @@ class ExportService {
     return '"${v.replaceAll('"', '""')}"';
   }
 
-  Future<String> shareCsv({
-    required List<Movement> movements,
-    required String periodLabel,
-  }) async {
-    final buffer = StringBuffer()
+  String buildCsv(List<Movement> movements) {
+    // The byte order mark makes Excel read the file as UTF-8; without it the
+    // accents come out garbled.
+    final buffer = StringBuffer('\uFEFF')
       ..writeln(
         'Fecha,Tipo,Categoría,Cliente,Empleado,Proveedor,Método de pago,Monto,Nota',
       );
@@ -43,11 +43,17 @@ class ExportService {
         ].join(','),
       );
     }
+    return buffer.toString();
+  }
 
+  Future<String> shareCsv({
+    required List<Movement> movements,
+    required String periodLabel,
+  }) async {
     final dir = await getTemporaryDirectory();
     final stamp = DateTime.now().millisecondsSinceEpoch;
     final file = File('${dir.path}/reporte_$stamp.csv');
-    await file.writeAsString(buffer.toString());
+    await file.writeAsString(buildCsv(movements));
 
     await SharePlus.instance.share(
       ShareParams(files: [XFile(file.path)], subject: 'Reporte $periodLabel'),
@@ -62,7 +68,14 @@ class ExportService {
     Uint8List? piePng,
     Uint8List? trendPng,
   }) async {
-    final doc = pw.Document();
+    // The PDF built-in fonts only cover Latin-1: "–", "€" and other currency
+    // symbols came out as empty boxes.
+    final doc = pw.Document(
+      theme: pw.ThemeData.withFont(
+        base: pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Regular.ttf')),
+        bold: pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Bold.ttf')),
+      ),
+    );
 
     final headerStyle = pw.TextStyle(
       fontSize: 22,
@@ -86,10 +99,10 @@ class ExportService {
 
     doc.addPage(
       pw.MultiPage(
-        // The default of 20 pages made any report over ~700 movements fail.
-        maxPages: 2000,
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
+        // The default (20) made any report over ~900 movements fail.
+        maxPages: movements.length + 20,
         build: (context) => [
           pw.Text('Gestión Salón', style: headerStyle),
           pw.SizedBox(height: 4),
@@ -166,7 +179,8 @@ class ExportService {
       ),
     );
 
-    return doc.save();
+    // Yields between chunks so a long report doesn't freeze the screen.
+    return doc.save(enableEventLoopBalancing: true);
   }
 
   Future<void> sharePdf({
