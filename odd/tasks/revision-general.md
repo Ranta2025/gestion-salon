@@ -18,7 +18,7 @@ Decisiones previas que se respetan: 6 pestañas con Citas propia y Ajustes al fi
 - [x] T2 (S1) Datos, estado y servicios — inline
 - [x] T3 (S3) Tema y widgets compartidos — inline
 - [x] T4 (S3) Todas las pantallas — inline
-- [ ] T5 (S1, S3) Verificación: suite, analyze, capturas — inline; verificador independiente (ítem de riesgo 1: datos guardados)
+- [x] T5 (S1, S3) Verificación: suite, analyze, capturas — inline; verificador independiente (ítem de riesgo 1: datos guardados)
 
 ## Log
 
@@ -34,3 +34,5 @@ Decisiones previas que se respetan: 6 pestañas con Citas propia y Ajustes al fi
 - L2 (2026-12-23). «si revisa todo verifica todo para ver que todo este bien cuando este bien compilala y sube un release»
 - `origin/master` ya tenía fusionado el PR #1 con otro rediseño. Se integró: de `master` quedan la paleta petróleo, las cinco pestañas con Ajustes en la barra superior, la carga de 0,9 s, los índices y el paginado; de esta rama, el login, la sincronización, las correcciones y las pantallas.
 - Las dos ramas usaban la versión 4 de la base con cambios distintos. La versión 5 agrega lo que falte en cualquiera de las dos; cada caso tiene su test.
+- Revisión nativa de los tres commits de riesgo alto (datos, respaldo, sesión): los tres quedaron aprobados después de corregir `pending_sync` sin versión propia (la base pasa a la versión 6) y la recarga tras restaurar, que ahora es obligatoria. De los avisos no bloqueantes se corrigieron: homónimos sin teléfono al restaurar, error de almacenamiento informado como archivo dañado, búsqueda sin distinguir acentos, reintento de la lista de cierres y error de cierre de caja tapado por la hoja.
+- 102 tests pasan, y los 14 de regresión también con `TZ=America/Santiago`; `flutter analyze` sin errores ni warnings.
