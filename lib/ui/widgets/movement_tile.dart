@@ -34,7 +34,7 @@ class MovementTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
         radius: 20,
-        backgroundColor: bg.withValues(alpha: 0.35),
+        backgroundColor: bg.withValues(alpha: 0.16),
         child: Icon(
           isIncome ? Icons.arrow_upward : Icons.arrow_downward,
           color: color,

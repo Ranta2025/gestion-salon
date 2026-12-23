@@ -152,7 +152,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                               contentPadding: EdgeInsets.zero,
                               leading: CircleAvatar(
                                 backgroundColor:
-                                    AppColors.accent.withValues(alpha: 0.4),
+                                    AppColors.accent,
                                 child: Text(
                                   client.name.characters.first.toUpperCase(),
                                   style: const TextStyle(

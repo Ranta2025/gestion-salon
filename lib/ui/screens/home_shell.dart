@@ -26,19 +26,17 @@ class _HomeShellState extends State<HomeShell> {
   static const _titles = [
     'Gestión Salón',
     'Movimientos',
+    'Citas',
     'Clientes',
     'Reportes',
-    'Citas',
-    'Ajustes',
   ];
 
   static const _screens = [
     DashboardScreen(),
     MovementsScreen(),
+    AppointmentsScreen(),
     ClientsScreen(),
     ReportsScreen(),
-    AppointmentsScreen(),
-    SettingsScreen(),
   ];
 
   Future<void> _quickAdd() async {
@@ -58,7 +56,7 @@ class _HomeShellState extends State<HomeShell> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.black12,
+                  color: AppColors.line,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -76,8 +74,7 @@ class _HomeShellState extends State<HomeShell> {
                       icon: Icons.arrow_upward,
                       color: AppColors.income,
                       textColor: AppColors.incomeDeep,
-                      onTap: () =>
-                          Navigator.pop(context, MovementType.income),
+                      onTap: () => Navigator.pop(context, MovementType.income),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -87,8 +84,7 @@ class _HomeShellState extends State<HomeShell> {
                       icon: Icons.arrow_downward,
                       color: AppColors.expense,
                       textColor: AppColors.expenseDeep,
-                      onTap: () =>
-                          Navigator.pop(context, MovementType.expense),
+                      onTap: () => Navigator.pop(context, MovementType.expense),
                     ),
                   ),
                 ],
@@ -125,7 +121,7 @@ class _HomeShellState extends State<HomeShell> {
         child: const Icon(Icons.add, size: 28),
       );
     }
-    if (_index == 4) {
+    if (_index == 2) {
       return FloatingActionButton(
         onPressed: _addAppointment,
         tooltip: 'Agendar cita',
@@ -140,57 +136,67 @@ class _HomeShellState extends State<HomeShell> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_index]),
-        actions: _index == 0
-            ? [
-                IconButton(
-                  tooltip: 'Catálogos',
-                  icon: const Icon(Icons.dashboard_customize_outlined),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const CatalogsScreen(),
-                    ),
-                  ),
+        actions: [
+          if (_index == 0)
+            IconButton(
+              tooltip: 'Catálogos',
+              icon: const Icon(Icons.dashboard_customize_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const CatalogsScreen()),
+              ),
+            ),
+          IconButton(
+            tooltip: 'Ajustes',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('Ajustes')),
+                  body: const SettingsScreen(),
                 ),
-              ]
-            : null,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: IndexedStack(index: _index, children: _screens),
       floatingActionButton: _buildFab(),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _index,
-        onTap: (i) => setState(() => _index = i),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            activeIcon: Icon(Icons.home),
-            label: 'Inicio',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.receipt_long_outlined),
-            activeIcon: Icon(Icons.receipt_long),
-            label: 'Movimientos',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.people_outline),
-            activeIcon: Icon(Icons.people),
-            label: 'Clientes',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bar_chart_outlined),
-            activeIcon: Icon(Icons.bar_chart),
-            label: 'Reportes',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.event_available_outlined),
-            activeIcon: Icon(Icons.event_available),
-            label: 'Citas',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.settings_outlined),
-            activeIcon: Icon(Icons.settings),
-            label: 'Ajustes',
-          ),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppColors.line)),
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _index,
+          onTap: (i) => setState(() => _index = i),
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_outlined),
+              activeIcon: Icon(Icons.home),
+              label: 'Inicio',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.receipt_long_outlined),
+              activeIcon: Icon(Icons.receipt_long),
+              label: 'Movimientos',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.event_available_outlined),
+              activeIcon: Icon(Icons.event_available),
+              label: 'Citas',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.people_outline),
+              activeIcon: Icon(Icons.people),
+              label: 'Clientes',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.bar_chart_outlined),
+              activeIcon: Icon(Icons.bar_chart),
+              label: 'Reportes',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -219,7 +225,7 @@ class _QuickOption extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.35),
+          color: color.withValues(alpha: 0.16),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Column(

@@ -135,7 +135,7 @@ class DashboardScreen extends StatelessWidget {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: CircleAvatar(
-                    backgroundColor: AppColors.goal.withValues(alpha: 0.4),
+                    backgroundColor: AppColors.goal.withValues(alpha: 0.2),
                     child: Icon(
                       controller.todayClosed
                           ? Icons.lock
@@ -227,7 +227,7 @@ class _TotalChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.3),
+        color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(

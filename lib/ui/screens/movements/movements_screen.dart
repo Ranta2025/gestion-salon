@@ -268,7 +268,7 @@ class _MovementsScreenState extends State<MovementsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0EDF7),
+        color: AppColors.field,
         borderRadius: BorderRadius.circular(12),
       ),
       child: DropdownButton<T>(

@@ -148,7 +148,7 @@ class ClientDetailScreen extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 30,
-                      backgroundColor: AppColors.accent.withValues(alpha: 0.4),
+                      backgroundColor: AppColors.accent,
                       child: Text(
                         client.name.characters.first.toUpperCase(),
                         style: const TextStyle(
@@ -190,7 +190,7 @@ class ClientDetailScreen extends StatelessWidget {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.income.withValues(alpha: 0.3),
+                        color: AppColors.income.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Text(
