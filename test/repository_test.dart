@@ -517,14 +517,9 @@ void main() {
     await db.execute('ALTER TABLE clients DROP COLUMN pending_sync');
 
     await AppDatabase.upgradeSchemaForTest(db, 5);
-    // What failed without the column.
-    await clients.upsertRemote([
-      Client(name: 'Bea', remoteId: 'r1', createdAt: DateTime(2026)),
-    ]);
 
-    final all = await clients.search('');
-    expect(all.map((c) => c.name), ['Ana', 'Bea']);
-    expect(all.every((c) => !c.pendingSync), isTrue);
+    final row = (await db.query('clients')).single;
+    expect((row['name'], row['pending_sync']), ('Ana', 0));
   });
 
   test('client search ignores case and accents', () async {

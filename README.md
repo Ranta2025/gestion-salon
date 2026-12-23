@@ -2,8 +2,8 @@
 
 App móvil para la administración financiera de un salón de belleza: registro de
 ingresos y gastos diarios, clientes, catálogos, citas, reportes, cierre de caja
-y metas mensuales, en Android y iOS. Se entra con la cuenta del salón; después
-funciona sin internet, con los datos guardados en el teléfono.
+y metas mensuales, en Android y iOS. Funciona 100 % sin internet y sin cuenta: los
+datos se guardan solo en el teléfono.
 
 > Idioma de la app: español. Código, identificadores y comentarios: inglés.
 
@@ -21,8 +21,7 @@ funciona sin internet, con los datos guardados en el teléfono.
   progreso de meta mensual y acción de cierre de caja.
 - **Clientes**: alta con nombre, teléfono y notas, búsqueda por nombre o
   teléfono, ficha con historial de visitas y total gastado, y accesos para
-  agendar o cobrar. Se actualizan desde el salón cuando hay conexión; lo que se
-  edita o borra en el teléfono todavía no se envía al salón.
+  agendar o cobrar.
 - **Citas**: pendientes e historial agrupados por día, cobro directo desde la
   lista y recordatorios por notificación local.
 - **Reportes**: filtros por rango de fechas, categoría, empleada y tipo
@@ -50,9 +49,8 @@ funciona sin internet, con los datos guardados en el teléfono.
 | Formato   | intl (locale `es`) |
 | Notifs.   | flutter_local_notifications + timezone |
 
-La única conexión es con la API del salón (`http`), para el inicio de sesión y
-los clientes. La dirección se puede cambiar al compilar con
-`--dart-define=API_BASE_URL=...`.
+La única conexión es la del botón «Buscar actualizaciones» de Ajustes (Android),
+que consulta los releases de este repositorio. No se envía ningún dato.
 
 ## Arquitectura
 
@@ -94,7 +92,7 @@ test/
   appointments_controller_test.dart
   notification_service_test.dart
   performance_and_backup_test.dart # Paginado, totales, respaldo, PDF grande, índices
-  data_safety_test.dart          # Respaldo, migraciones, sincronización, cobro único
+  data_safety_test.dart          # Respaldo, migraciones, clientes, cobro único
   app_regression_test.dart       # Errores corregidos, sobre las pantallas reales
   app_flow_test.dart             # Recorridos diarios de punta a punta
 ```
@@ -103,7 +101,6 @@ test/
 
 - Flutter 3.47+ (probado con 3.47.4) y Dart 3.13+
 - Android SDK / Xcode para compilar en cada plataforma
-- Una cuenta en la API del salón para iniciar sesión
 
 ## Instalación y ejecución
 
@@ -134,10 +131,26 @@ flutter test
 ## Compilación release
 
 ```bash
-flutter build apk --release        # Android
 flutter build appbundle --release  # Android (Play Store)
 flutter build ipa --release        # iOS
 ```
+
+### Publicar una versión que la app pueda instalar
+
+1. Subir `version:` en `pubspec.yaml`: el número después del `+` tiene que
+   crecer (desde 5000, porque 1.0.0 y 1.1.0 usaron hasta 4002).
+2. Commit y push.
+3. `tool/release.sh "Qué cambió"`.
+
+El script verifica, compila, comprueba la firma y publica `gestion-salon.apk` y
+`update.json`. La app lee `releases/latest/download/update.json`, descarga la
+APK, controla su SHA-256 y abre el instalador de Android.
+
+La firma sale de `android/key.properties` (fuera del repositorio), que apunta a
+`~/keystores/gestion-salon.jks`. Sin esa clave ningún teléfono acepta
+actualizaciones: guardá una copia en otro lado.
+
+El ícono y la pantalla de carga se regeneran con `tool/icon/render.py`.
 
 GitHub Actions (`.github/workflows/ci.yml`) analiza, testea y compila la APK en
 cada pull request; queda como artefacto `gestion-salon-apk`. Va firmada con una

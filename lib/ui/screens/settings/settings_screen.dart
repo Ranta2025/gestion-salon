@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,7 +9,6 @@ import '../../../state/catalog_controller.dart';
 import '../../../state/clients_controller.dart';
 import '../../../state/dashboard_controller.dart';
 import '../../../state/movements_controller.dart';
-import '../../../state/session_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/ios_card.dart';
@@ -16,9 +16,10 @@ import '../../widgets/section_title.dart';
 import '../cash_close/cash_close_history_screen.dart';
 import '../catalogs/catalogs_screen.dart';
 import 'goal_dialog.dart';
+import 'update_card.dart';
 
-/// Settings: currency, monthly goal, catalogs, cash-close history, local
-/// backup/restore and the salon account.
+/// Settings: currency, monthly goal, catalogs, cash-close history and local
+/// backup/restore.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -62,24 +63,11 @@ class SettingsScreen extends StatelessWidget {
     final dashboard = context.read<DashboardController>();
     return () async {
       await catalogs.refresh();
-      await clients.search(clients.query);
+      await clients.refresh();
       await movements.refresh();
       await dashboard.refresh();
       await appointments.rebuildReminders();
     };
-  }
-
-  Future<void> _signOut(BuildContext context) async {
-    final session = context.read<SessionController>();
-    final confirmed = await confirmDialog(
-      context,
-      title: 'Cerrar sesión',
-      message:
-          'Vas a necesitar tu correo y contraseña para volver a entrar. '
-          'Los datos de este teléfono no se borran.',
-      confirmLabel: 'Cerrar sesión',
-    );
-    if (confirmed) await session.signOut();
   }
 
   void _push(BuildContext context, Widget screen) =>
@@ -90,7 +78,6 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<SettingsController>();
     final goal = context.watch<DashboardController>().goal;
-    final email = context.watch<SessionController>().email;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ajustes')),
@@ -169,39 +156,17 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 20),
-          const SectionTitle('Cuenta del salón'),
-          const SizedBox(height: 8),
-          IosCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                if (email != null) ...[
-                  ListTile(
-                    leading: const Icon(Icons.mail_outline),
-                    title: Text(email, overflow: TextOverflow.ellipsis),
-                  ),
-                  const Divider(),
-                ],
-                ListTile(
-                  leading: const Icon(
-                    Icons.logout,
-                    color: AppColors.expenseDeep,
-                  ),
-                  title: const Text(
-                    'Cerrar sesión',
-                    style: TextStyle(color: AppColors.expenseDeep),
-                  ),
-                  onTap: () => _signOut(context),
-                ),
-              ],
-            ),
-          ),
+          // Other systems don't let an app install its own update.
+          if (defaultTargetPlatform == TargetPlatform.android) ...const [
+            SizedBox(height: 20),
+            SectionTitle('Versión de la app'),
+            SizedBox(height: 8),
+            UpdateCard(),
+          ],
           const SizedBox(height: 16),
           const Text(
-            'La app funciona sin internet: los datos se guardan en este '
-            'teléfono. Los clientes se actualizan desde el salón cuando hay '
-            'conexión.',
+            'La app funciona sin internet: tus datos se guardan solo en este '
+            'teléfono. Solo se conecta si buscás una actualización.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),

@@ -1,5 +1,8 @@
 # Cliente móvil del salón
 
+> Descartado el 2026-12-23: la app vuelve a ser 100 % offline y sin cuenta. Ver
+> `offline-y-actualizacion.md`.
+
 Convierte `gestion-salon` en el cliente móvil del API de `salon-saas`: el
 servidor pasa a ser la fuente de verdad y SQLite queda como caché y cola de
 escrituras offline. Es un cambio de arquitectura, no una capa de red encima de

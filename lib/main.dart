@@ -5,14 +5,16 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'app.dart';
 import 'services/notification_service.dart';
+import 'services/updater.dart';
 import 'state/appointments_controller.dart';
 import 'state/catalog_controller.dart';
 import 'state/clients_controller.dart';
 import 'state/dashboard_controller.dart';
 import 'state/link_controllers.dart';
 import 'state/movements_controller.dart';
-import 'state/session_controller.dart';
 import 'state/settings_controller.dart';
+import 'state/update_controller.dart';
+import 'ui/screens/splash/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,18 +23,12 @@ Future<void> main() async {
   final settings = SettingsController();
   await settings.load();
 
-  // La sesión se resuelve antes del primer frame y antes que los controllers que
-  // dependen de ella: si hay token guardado, el gate entra directo al negocio; si
-  // no, muestra el login. No llama al servidor acá, solo lee las preferencias.
-  final session = SessionController();
-  await session.restore();
-
   // Initial loads fire before the first frame: notifyListeners with no
   // listeners attached is a no-op, so this is safe and avoids the
   // "notify during build" trap of lazy provider creation.
   final dashboard = DashboardController()..refresh();
   final movements = MovementsController()..refresh();
-  final clients = ClientsController(session: session)..refresh();
+  final clients = ClientsController()..refresh();
   final catalogs = CatalogController()..refresh();
   final appointments = AppointmentsController()..refresh();
 
@@ -45,6 +41,7 @@ Future<void> main() async {
     appointments: appointments,
   );
 
+  await SplashScreen.preload();
   runApp(
     GestionSalonApp(
       settings: settings,
@@ -53,7 +50,7 @@ Future<void> main() async {
       clients: clients,
       catalogs: catalogs,
       appointments: appointments,
-      session: session,
+      updates: UpdateController(PlatformUpdater()),
     ),
   );
 

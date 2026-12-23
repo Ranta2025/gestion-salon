@@ -22,48 +22,6 @@ class ClientRepository {
     );
   }
 
-  /// Stores what the salon answered, matching by `remoteId`: inserts new
-  /// clients and updates the ones that changed. Everything runs in one
-  /// transaction, so two overlapping reads cannot insert the same client twice
-  /// and a long list costs one disk write instead of one per client.
-  ///
-  /// Clients with [Client.pendingSync] keep the version edited on this phone.
-  Future<void> upsertRemote(List<Client> remote) async {
-    if (remote.isEmpty) return;
-    final db = await AppDatabase.database;
-    await db.transaction((txn) async {
-      final rows = await txn.query('clients', where: 'remote_id IS NOT NULL');
-      final known = {
-        for (final client in rows.map(Client.fromMap)) client.remoteId: client,
-      };
-      final batch = txn.batch();
-      final seen = <String>{};
-      for (final client in remote) {
-        final remoteId = client.remoteId;
-        if (remoteId == null || !seen.add(remoteId)) continue;
-        final existing = known[remoteId];
-        if (existing == null) {
-          batch.insert('clients', client.toMap()..remove('id'));
-        } else if (!existing.pendingSync &&
-            (existing.name != client.name ||
-                existing.phone != client.phone ||
-                existing.notes != client.notes)) {
-          batch.update(
-            'clients',
-            {
-              'name': client.name,
-              'phone': client.phone,
-              'notes': client.notes,
-            },
-            where: 'id = ?',
-            whereArgs: [existing.id],
-          );
-        }
-      }
-      await batch.commit(noResult: true);
-    });
-  }
-
   Future<void> delete(int id) async {
     final db = await AppDatabase.database;
     // Movements keep their client_id; joins degrade to null gracefully,

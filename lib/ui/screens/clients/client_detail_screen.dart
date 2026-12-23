@@ -71,9 +71,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> {
       context,
       title: 'Eliminar cliente',
       message: '¿Eliminar a ${client.name}? Sus visitas quedarán '
-          'registradas pero sin cliente asociado.'
-          '${client.remoteId == null ? '' : '\n\nSe borra solo de este '
-              'teléfono: si sigue en el salón, vuelve a aparecer.'}',
+          'registradas pero sin cliente asociado.',
       confirmLabel: 'Eliminar',
     );
     if (!confirmed) return;

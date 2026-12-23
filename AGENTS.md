@@ -10,7 +10,8 @@ catalogs, reports, cash close. Must run 100% offline on Android and iOS.
   feature, holding a repository, exposing plain fields, refreshed via
   `refresh()`. Registered as `ChangeNotifierProvider.value` in `lib/app.dart`,
   instantiated up-front (not lazily) in `lib/main.dart`.
-- Persistence: sqflite only, no cloud services, no network calls. Schema
+- Persistence: sqflite only, no cloud services, no accounts. The only network
+  call is the updater in Ajustes (`lib/services/updater.dart`), on demand. Schema
   lives in `lib/data/db/app_database.dart` (`_onCreate`). Repositories are
   plain classes with `insert/update/delete/byId/query` methods.
 - Models live together in `lib/data/models/models.dart`: immutable classes

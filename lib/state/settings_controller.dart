@@ -8,6 +8,13 @@ import '../../services/backup_service.dart';
 class SettingsController extends ChangeNotifier {
   static const String _currencyKey = 'currency_symbol';
 
+  /// Left by version 1.1.0, which asked for a salon account.
+  static const List<String> _accountKeys = [
+    'api_token',
+    'api_email',
+    'api_salon_id',
+  ];
+
   final BackupService _backup;
 
   SettingsController({BackupService? backup})
@@ -21,6 +28,9 @@ class SettingsController extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     currencySymbol = prefs.getString(_currencyKey) ?? '\$';
     Formatters.currencySymbol = currencySymbol;
+    for (final key in _accountKeys) {
+      await prefs.remove(key);
+    }
     notifyListeners();
   }
 

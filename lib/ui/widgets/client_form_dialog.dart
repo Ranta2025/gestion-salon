@@ -59,7 +59,6 @@ class _ClientFormDialogState extends State<_ClientFormDialog> {
     final editing = widget.editing;
     final client = Client(
       id: editing?.id,
-      remoteId: editing?.remoteId,
       name: _name.text.trim(),
       phone: _textOrNull(_phone),
       notes: _textOrNull(_notes),
