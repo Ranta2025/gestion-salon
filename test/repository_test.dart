@@ -526,4 +526,14 @@ void main() {
     expect(all.map((c) => c.name), ['Ana', 'Bea']);
     expect(all.every((c) => !c.pendingSync), isTrue);
   });
+
+  test('client search ignores case and accents', () async {
+    await clients.insert(Client(name: 'Ángela Núñez', createdAt: DateTime(2026)));
+    await clients.insert(Client(name: 'Bea', createdAt: DateTime(2026)));
+
+    for (final text in ['ángela', 'Angela', 'NÚÑEZ', 'nunez']) {
+      final found = await clients.search(text);
+      expect(found.map((c) => c.name), ['Ángela Núñez'], reason: text);
+    }
+  });
 }

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../data/models/models.dart';
+import '../../core/utils/client_search.dart';
 import '../../state/clients_controller.dart';
 import 'client_avatar.dart';
 import 'client_form_dialog.dart';
@@ -76,12 +76,6 @@ class _ClientSheet extends StatefulWidget {
 class _ClientSheetState extends State<_ClientSheet> {
   String _query = '';
 
-  bool _matches(Client client) {
-    final q = _query.trim().toLowerCase();
-    return client.name.toLowerCase().contains(q) ||
-        (client.phone ?? '').toLowerCase().contains(q);
-  }
-
   Future<void> _create() async {
     final id = await showClientForm(context, initialName: _query.trim());
     if (id != null && mounted) Navigator.pop(context, id);
@@ -90,7 +84,7 @@ class _ClientSheetState extends State<_ClientSheet> {
   @override
   Widget build(BuildContext context) {
     final clients =
-        context.watch<ClientsController>().all.where(_matches).toList();
+        context.watch<ClientsController>().all.where((c) => matchesClient(c, _query)).toList();
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),

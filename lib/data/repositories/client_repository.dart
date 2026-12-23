@@ -1,3 +1,4 @@
+import '../../core/utils/client_search.dart';
 import '../db/app_database.dart';
 import '../models/models.dart';
 import 'movement_repository.dart';
@@ -94,25 +95,15 @@ class ClientRepository {
   /// filtro en Dart que miraba los dos campos; al pasar a leer la base quedó solo el
   /// nombre, y buscar un teléfono devolvía una lista vacía.
   ///
-  /// `%` y `_` son comodines de SQL: si la persona los escribe, se escapan para que sean
-  /// caracteres y no "traeme todo".
+  /// Se filtra en Dart porque el LIKE de SQLite solo iguala mayúsculas sin acento:
+  /// buscar "ángela" no encontraba a "Ángela".
   Future<List<Client>> search(String query) async {
     final db = await AppDatabase.database;
-    final q = query.trim();
-    if (q.isEmpty) {
-      final rows = await db.query('clients', orderBy: 'name COLLATE NOCASE');
-      return rows.map(Client.fromMap).toList();
-    }
-
-    final esc = q.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
-    final pattern = '%$esc%';
-    final rows = await db.query(
-      'clients',
-      where: r"name LIKE ? ESCAPE '\' OR phone LIKE ? ESCAPE '\'",
-      whereArgs: [pattern, pattern],
-      orderBy: 'name COLLATE NOCASE',
-    );
-    return rows.map(Client.fromMap).toList();
+    final rows = await db.query('clients', orderBy: 'name COLLATE NOCASE');
+    return rows
+        .map(Client.fromMap)
+        .where((client) => matchesClient(client, query))
+        .toList();
   }
 
   /// Visit history: all income movements linked to this client.
