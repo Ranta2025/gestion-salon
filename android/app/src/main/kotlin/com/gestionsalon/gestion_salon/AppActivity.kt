@@ -18,6 +18,7 @@ import java.io.File
  */
 class AppActivity : FlutterActivity() {
     private val brandIcon by lazy { BrandIcon(this) }
+    private val contacts by lazy { ContactPicker(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +47,10 @@ class AppActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestion_salon/contacts")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "pick") contacts.pick(result) else result.notImplemented()
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestion_salon/updater")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -62,6 +67,11 @@ class AppActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (contacts.onActivityResult(requestCode, resultCode, data)) return
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {

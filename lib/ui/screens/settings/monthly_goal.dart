@@ -9,7 +9,7 @@ import '../../widgets/dialogs.dart';
 Future<void> editMonthlyGoal(BuildContext context) async {
   final controller = context.read<DashboardController>();
   final month = DateHelpers.monthLabel(DateHelpers.monthKey(DateTime.now()));
-  final amount = await showAmountDialog(
+  final amount = await showAmountSheet(
     context,
     title: 'Meta de ingresos · $month',
     label: 'Objetivo del mes',

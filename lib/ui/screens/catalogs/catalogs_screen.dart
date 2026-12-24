@@ -8,6 +8,7 @@ import '../../../data/repositories/catalog_repository.dart';
 import '../../../state/catalog_controller.dart';
 import '../../widgets/amount_field.dart';
 import '../../widgets/dialogs.dart';
+import '../../widgets/form_sheet.dart';
 import '../../widgets/ios_card.dart';
 
 /// Configurable catalogs: services (with saved price) and expense
@@ -17,9 +18,9 @@ class CatalogsScreen extends StatelessWidget {
 
   Future<void> _editService(BuildContext context, [ServiceItem? existing]) {
     final controller = context.read<CatalogController>();
-    return showDialog<void>(
-      context: context,
-      builder: (_) => _EntryDialog(
+    return showFormSheet<void>(
+      context,
+      builder: (_) => _EntrySheet(
         title: existing == null ? 'Nuevo servicio' : 'Editar servicio',
         initialName: existing?.name ?? '',
         initialPrice: existing?.price ?? 0,
@@ -41,9 +42,9 @@ class CatalogsScreen extends StatelessWidget {
     ExpenseCategory? existing,
   ]) {
     final controller = context.read<CatalogController>();
-    return showDialog<void>(
-      context: context,
-      builder: (_) => _EntryDialog(
+    return showFormSheet<void>(
+      context,
+      builder: (_) => _EntrySheet(
         title: existing == null ? 'Nueva categoría' : 'Editar categoría',
         initialName: existing?.name ?? '',
         onSave: (name, _) => controller.saveExpenseCategory(
@@ -237,14 +238,14 @@ class _CatalogTile extends StatelessWidget {
   }
 }
 
-class _EntryDialog extends StatefulWidget {
+class _EntrySheet extends StatefulWidget {
   final String title;
   final String initialName;
   final double initialPrice;
   final bool withPrice;
   final Future<void> Function(String name, double price) onSave;
 
-  const _EntryDialog({
+  const _EntrySheet({
     required this.title,
     required this.initialName,
     required this.onSave,
@@ -253,10 +254,10 @@ class _EntryDialog extends StatefulWidget {
   });
 
   @override
-  State<_EntryDialog> createState() => _EntryDialogState();
+  State<_EntrySheet> createState() => _EntrySheetState();
 }
 
-class _EntryDialogState extends State<_EntryDialog> {
+class _EntrySheetState extends State<_EntrySheet> {
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.initialName);
   late final _price = TextEditingController(
@@ -302,47 +303,37 @@ class _EntryDialogState extends State<_EntryDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      scrollable: true,
-      content: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: _name,
-              autofocus: widget.initialName.isEmpty,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: 'Nombre',
-                errorText: _error,
-                errorMaxLines: 2,
-              ),
-              validator: (text) =>
-                  (text ?? '').trim().isEmpty ? 'Escribí el nombre' : null,
-            ),
-            if (widget.withPrice) ...[
-              const SizedBox(height: 12),
-              AmountField(
-                controller: _price,
-                label: 'Precio (opcional)',
-                optional: true,
-                onSubmitted: _save,
-              ),
-            ],
-          ],
+    return FormSheet(
+      title: widget.title,
+      formKey: _formKey,
+      saving: _saving,
+      error: _error,
+      onSave: _save,
+      children: [
+        TextFormField(
+          controller: _name,
+          autofocus: widget.initialName.isEmpty,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction:
+              widget.withPrice ? TextInputAction.next : TextInputAction.done,
+          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+          decoration: const InputDecoration(
+            labelText: 'Nombre',
+            prefixIcon: Icon(Icons.label_outline),
+          ),
+          validator: (text) =>
+              (text ?? '').trim().isEmpty ? 'Escribí el nombre' : null,
+          onFieldSubmitted: widget.withPrice ? null : (_) => _save(),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: const Text('Guardar'),
-        ),
+        if (widget.withPrice) ...[
+          const SizedBox(height: 12),
+          AmountField(
+            controller: _price,
+            label: 'Precio (opcional)',
+            optional: true,
+            onSubmitted: _save,
+          ),
+        ],
       ],
     );
   }

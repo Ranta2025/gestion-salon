@@ -145,6 +145,7 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
         all.where((s) => s.active || s.id == widget.editing?.serviceId);
     return DropdownButtonFormField<ServiceItem>(
       key: const ValueKey('service'),
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       isExpanded: true,
       initialValue: options.where((s) => s.id == _serviceId).firstOrNull,
       decoration: const InputDecoration(
@@ -174,6 +175,7 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
         .where((c) => c.active || c.id == widget.editing?.expenseCategoryId);
     return DropdownButtonFormField<ExpenseCategory>(
       key: const ValueKey('category'),
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       isExpanded: true,
       initialValue:
           options.where((c) => c.id == _expenseCategoryId).firstOrNull,

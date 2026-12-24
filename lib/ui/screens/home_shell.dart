@@ -8,7 +8,7 @@ import '../../data/models/models.dart';
 import '../../state/dashboard_controller.dart';
 import '../../state/settings_controller.dart';
 import '../widgets/action_tile.dart';
-import '../widgets/client_form_dialog.dart';
+import '../widgets/client_form_sheet.dart';
 import 'appointments/appointment_form_screen.dart';
 import 'appointments/appointments_screen.dart';
 import 'catalogs/catalogs_screen.dart';

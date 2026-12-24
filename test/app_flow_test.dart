@@ -225,7 +225,7 @@ void main() {
 
     await tapText(tester, 'Cobrar');
     await tester.enterText(find.byType(TextFormField), '800');
-    await tapText(tester, 'Guardar');
+    await tapText(tester, 'Registrar cobro');
 
     expect(find.text('Pendientes (0)'), findsOneWidget);
     expect(h.appointments.history, hasLength(1));
@@ -354,6 +354,10 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'Zoe');
     await settle(tester);
     await tapText(tester, 'Crear “Zoe”');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Teléfono'),
+      '52222222',
+    );
     await tapText(tester, 'Guardar');
     await tester.pumpAndSettle();
 

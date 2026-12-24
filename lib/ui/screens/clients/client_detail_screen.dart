@@ -9,7 +9,7 @@ import '../../../data/repositories/client_repository.dart';
 import '../../../state/clients_controller.dart';
 import '../../../state/movements_controller.dart';
 import '../../widgets/client_avatar.dart';
-import '../../widgets/client_form_dialog.dart';
+import '../../widgets/client_form_sheet.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/ios_card.dart';

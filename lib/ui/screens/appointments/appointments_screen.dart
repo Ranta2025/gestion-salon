@@ -178,10 +178,11 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   Future<void> _charge(Appointment appointment) async {
     final controller = context.read<AppointmentsController>();
     final movements = context.read<MovementsController>();
-    final amount = await showAmountDialog(
+    final amount = await showAmountSheet(
       context,
       title: '¿Cuánto cobraste?',
       label: 'Monto cobrado',
+      saveLabel: 'Registrar cobro',
     );
     if (amount == null) return;
     try {

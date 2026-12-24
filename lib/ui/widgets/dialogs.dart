@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import 'amount_field.dart';
+import 'form_sheet.dart';
 
 void showMessage(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -42,30 +43,41 @@ Future<bool> confirmDialog(
 }
 
 /// Asks for one amount greater than zero. null when cancelled.
-Future<double?> showAmountDialog(
+Future<double?> showAmountSheet(
   BuildContext context, {
   required String title,
   required String label,
+  String saveLabel = 'Guardar',
   double? initial,
 }) =>
-    showDialog<double>(
-      context: context,
-      builder: (_) =>
-          _AmountDialog(title: title, label: label, initial: initial),
+    showFormSheet<double>(
+      context,
+      builder: (_) => _AmountSheet(
+        title: title,
+        label: label,
+        saveLabel: saveLabel,
+        initial: initial,
+      ),
     );
 
-class _AmountDialog extends StatefulWidget {
+class _AmountSheet extends StatefulWidget {
   final String title;
   final String label;
+  final String saveLabel;
   final double? initial;
 
-  const _AmountDialog({required this.title, required this.label, this.initial});
+  const _AmountSheet({
+    required this.title,
+    required this.label,
+    required this.saveLabel,
+    this.initial,
+  });
 
   @override
-  State<_AmountDialog> createState() => _AmountDialogState();
+  State<_AmountSheet> createState() => _AmountSheetState();
 }
 
-class _AmountDialogState extends State<_AmountDialog> {
+class _AmountSheetState extends State<_AmountSheet> {
   final _formKey = GlobalKey<FormState>();
   late final _amount = TextEditingController(
     text: widget.initial == null ? '' : Formatters.amountInput(widget.initial!),
@@ -84,23 +96,19 @@ class _AmountDialogState extends State<_AmountDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: Form(
-        key: _formKey,
-        child: AmountField(
+    return FormSheet(
+      title: widget.title,
+      formKey: _formKey,
+      saveLabel: widget.saveLabel,
+      onSave: _submit,
+      children: [
+        AmountField(
           controller: _amount,
           label: widget.label,
           autofocus: true,
+          prominent: true,
           onSubmitted: _submit,
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(onPressed: _submit, child: const Text('Guardar')),
       ],
     );
   }
