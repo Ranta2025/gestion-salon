@@ -36,12 +36,12 @@ class ContactPicker(private val activity: Activity) {
         val result = pending ?: return true
         pending = null
         val uri = data?.data
-        if (resultCode != Activity.RESULT_OK || uri == null) {
+        if (resultCode != Activity.RESULT_OK) {
             result.success(null)
             return true
         }
         try {
-            val contact = read(uri)
+            val contact = uri?.let { read(it) }
             if (contact == null) {
                 result.error("unreadable", "The contact has no number", null)
             } else {

@@ -29,9 +29,23 @@ class AppActivity : FlutterActivity() {
         }
     }
 
+    /** The app itself opened another screen: contacts, a file, sharing… */
+    private var awaitingReturn = false
+
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        super.startActivityForResult(intent, requestCode, options)
+        awaitingReturn = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        awaitingReturn = false
+    }
+
     override fun onStop() {
         super.onStop()
-        brandIcon.applyPending()
+        // Changing the icon closes the app: what is being typed would be lost.
+        if (!awaitingReturn) brandIcon.applyPending()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

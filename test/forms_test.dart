@@ -115,6 +115,19 @@ void main() {
       expect(textOf(tester, 'Nombre'), 'Anita');
     });
 
+    testWidgets('is not used as the name of a contact without one',
+        (tester) async {
+      await start(tester);
+      contactsAnswer(
+        tester,
+        () async => {'name': '+53 5222-2222', 'phone': '+53 5222-2222'},
+      );
+      await newClient(tester);
+      await tap(tester, pick);
+      expect(textOf(tester, 'Nombre'), '');
+      expect(textOf(tester, 'Teléfono'), '52222222');
+    });
+
     testWidgets('says why a foreign contact is not valid', (tester) async {
       await start(tester);
       contactsAnswer(
