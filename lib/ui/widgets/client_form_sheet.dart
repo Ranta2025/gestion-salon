@@ -5,6 +5,7 @@ import '../../core/utils/reminder_rules.dart';
 import '../../data/models/models.dart';
 import '../../state/clients_controller.dart';
 import 'cuban_phone_field.dart';
+import 'form_sheet.dart';
 
 /// Creates a client, or edits [editing]. Returns the client id once saved, or
 /// null when cancelled.
@@ -13,23 +14,23 @@ Future<int?> showClientForm(
   Client? editing,
   String initialName = '',
 }) =>
-    showDialog<int>(
-      context: context,
+    showFormSheet<int>(
+      context,
       builder: (_) =>
-          _ClientFormDialog(editing: editing, initialName: initialName),
+          _ClientFormSheet(editing: editing, initialName: initialName),
     );
 
-class _ClientFormDialog extends StatefulWidget {
+class _ClientFormSheet extends StatefulWidget {
   final Client? editing;
   final String initialName;
 
-  const _ClientFormDialog({this.editing, required this.initialName});
+  const _ClientFormSheet({this.editing, required this.initialName});
 
   @override
-  State<_ClientFormDialog> createState() => _ClientFormDialogState();
+  State<_ClientFormSheet> createState() => _ClientFormSheetState();
 }
 
-class _ClientFormDialogState extends State<_ClientFormDialog> {
+class _ClientFormSheetState extends State<_ClientFormSheet> {
   final _formKey = GlobalKey<FormState>();
   late final _name =
       TextEditingController(text: widget.editing?.name ?? widget.initialName);
@@ -90,51 +91,45 @@ class _ClientFormDialogState extends State<_ClientFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.editing == null ? 'Nuevo cliente' : 'Editar cliente'),
-      scrollable: true,
-      content: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: _name,
-              autofocus: widget.editing == null,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(labelText: 'Nombre'),
-              validator: (text) =>
-                  (text ?? '').trim().isEmpty ? 'Escribí el nombre' : null,
-            ),
-            const SizedBox(height: 12),
-            CubanPhoneField(
-              controller: _phone,
-              label: 'Teléfono (opcional)',
-              legacy: _legacyPhone,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _notes,
-              minLines: 1,
-              maxLines: 4,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: 'Notas (opcional)',
-                errorText: _error,
-              ),
-            ),
-          ],
+    return FormSheet(
+      title: widget.editing == null ? 'Nuevo cliente' : 'Editar cliente',
+      formKey: _formKey,
+      saving: _saving,
+      error: _error,
+      onSave: _save,
+      children: [
+        TextFormField(
+          controller: _name,
+          autofocus: widget.editing == null,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+          decoration: const InputDecoration(
+            labelText: 'Nombre',
+            prefixIcon: Icon(Icons.person_outline),
+          ),
+          validator: (text) =>
+              (text ?? '').trim().isEmpty ? 'Escribí el nombre' : null,
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+        const SizedBox(height: 12),
+        CubanPhoneField(
+          controller: _phone,
+          label: 'Teléfono',
+          legacy: _legacyPhone,
+          onContact: (name) {
+            if (_name.text.trim().isEmpty) _name.text = name;
+          },
         ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: const Text('Guardar'),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _notes,
+          minLines: 1,
+          maxLines: 4,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Notas (opcional)',
+            prefixIcon: Icon(Icons.notes),
+          ),
         ),
       ],
     );

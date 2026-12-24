@@ -5,7 +5,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/client_search.dart';
 import '../../state/clients_controller.dart';
 import 'client_avatar.dart';
-import 'client_form_dialog.dart';
+import 'client_form_sheet.dart';
+import 'form_sheet.dart';
 
 /// Form field to choose a client from a searchable sheet, or create one there.
 class ClientPickerField extends StatelessWidget {
@@ -25,18 +26,19 @@ class ClientPickerField extends StatelessWidget {
     final client = context.watch<ClientsController>().byId(clientId);
 
     return FormField<int>(
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       validator: (_) =>
           required && client == null ? 'Elegí un cliente' : null,
       builder: (field) => InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         onTap: () async {
-          final picked = await showModalBottomSheet<int>(
-            context: context,
-            isScrollControlled: true,
-            useSafeArea: true,
+          final picked = await showFormSheet<int>(
+            context,
             builder: (_) => const _ClientSheet(),
           );
-          if (picked != null) onChanged(picked);
+          if (picked == null) return;
+          onChanged(picked);
+          field.didChange(picked);
         },
         child: InputDecorator(
           isEmpty: client == null,

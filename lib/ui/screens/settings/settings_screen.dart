@@ -12,11 +12,12 @@ import '../../../state/movements_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../../state/whatsapp_controller.dart';
 import '../../widgets/dialogs.dart';
+import '../../widgets/form_sheet.dart';
 import '../../widgets/ios_card.dart';
 import '../../widgets/section_title.dart';
 import '../cash_close/cash_close_history_screen.dart';
 import '../catalogs/catalogs_screen.dart';
-import 'goal_dialog.dart';
+import 'monthly_goal.dart';
 import 'palette_picker.dart';
 import 'update_card.dart';
 import 'whatsapp_screen.dart';
@@ -98,9 +99,9 @@ class SettingsScreen extends StatelessWidget {
                   icon: Icons.payments_outlined,
                   title: 'Moneda',
                   value: controller.currencySymbol,
-                  onTap: () => showDialog<void>(
-                    context: context,
-                    builder: (_) => const _CurrencyDialog(),
+                  onTap: () => showFormSheet<void>(
+                    context,
+                    builder: (_) => const _CurrencySheet(),
                   ),
                 ),
                 const Divider(),
@@ -242,14 +243,15 @@ class _SettingTile extends StatelessWidget {
   }
 }
 
-class _CurrencyDialog extends StatefulWidget {
-  const _CurrencyDialog();
+class _CurrencySheet extends StatefulWidget {
+  const _CurrencySheet();
 
   @override
-  State<_CurrencyDialog> createState() => _CurrencyDialogState();
+  State<_CurrencySheet> createState() => _CurrencySheetState();
 }
 
-class _CurrencyDialogState extends State<_CurrencyDialog> {
+class _CurrencySheetState extends State<_CurrencySheet> {
+  final _formKey = GlobalKey<FormState>();
   late final _symbol = TextEditingController(
     text: context.read<SettingsController>().currencySymbol,
   );
@@ -261,27 +263,31 @@ class _CurrencyDialogState extends State<_CurrencyDialog> {
   }
 
   Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
     await context.read<SettingsController>().setCurrency(_symbol.text);
     if (mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Símbolo de moneda'),
-      content: TextField(
-        controller: _symbol,
-        autofocus: true,
-        maxLength: 4,
-        onSubmitted: (_) => _save(),
-        decoration: const InputDecoration(hintText: r'$'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+    return FormSheet(
+      title: 'Moneda',
+      formKey: _formKey,
+      onSave: _save,
+      children: [
+        TextFormField(
+          controller: _symbol,
+          autofocus: true,
+          maxLength: 4,
+          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+          onFieldSubmitted: (_) => _save(),
+          validator: (text) =>
+              (text ?? '').trim().isEmpty ? 'Escribí el símbolo' : null,
+          decoration: const InputDecoration(
+            labelText: 'Símbolo',
+            prefixIcon: Icon(Icons.payments_outlined),
+          ),
         ),
-        FilledButton(onPressed: _save, child: const Text('Guardar')),
       ],
     );
   }

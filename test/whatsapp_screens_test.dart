@@ -160,7 +160,7 @@ void main() {
     expect(h.clients.all.single.phone, '+34 612 345 678');
 
     await tap(tester, find.byTooltip('Editar'));
-    final phone = find.widgetWithText(TextFormField, 'Teléfono (opcional)');
+    final phone = find.widgetWithText(TextFormField, 'Teléfono');
     await tester.enterText(phone, '123');
     await tap(tester, find.text('Guardar'));
     expect(find.text('Son 8 números, sin el 53'), findsOneWidget);

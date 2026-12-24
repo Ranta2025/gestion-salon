@@ -1,45 +1,34 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_helpers.dart';
 
-/// Tappable field that opens a picker (date, time…).
+/// Tappable field that opens a picker (date, time…). Looks like a text field.
 class PickerTile extends StatelessWidget {
   final IconData icon;
   final String label;
+  final String value;
   final VoidCallback onTap;
 
   const PickerTile({
     super.key,
     required this.icon,
     required this.label,
+    required this.value,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: context.colors.field,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-          child: Row(
-            children: [
-              Icon(icon, size: 18, color: context.colors.textSecondary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: InputDecorator(
+        decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
+        child: Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 16),
         ),
       ),
     );
@@ -106,7 +95,8 @@ class DateTimeFields extends StatelessWidget {
           flex: 3,
           child: PickerTile(
             icon: Icons.calendar_today_outlined,
-            label: DateHelpers.relativeDay(value),
+            label: 'Fecha',
+            value: DateHelpers.relativeDay(value),
             onTap: () => _pickDate(context),
           ),
         ),
@@ -115,7 +105,8 @@ class DateTimeFields extends StatelessWidget {
           flex: 2,
           child: PickerTile(
             icon: Icons.access_time,
-            label: DateHelpers.humanTime(value),
+            label: 'Hora',
+            value: DateHelpers.humanTime(value),
             onTap: () => _pickTime(context),
           ),
         ),

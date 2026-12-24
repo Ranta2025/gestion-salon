@@ -34,8 +34,9 @@ catalogs, reports, cash close. Must work offline on Android and iOS.
 - Reuse shared widgets (`IosCard`, `EmptyState`, `SectionTitle`, picker-tile
   pattern) instead of duplicating layout.
 - Forms: `Form` + `GlobalKey<FormState>` + `ListView` of
-  `TextFormField`/`DropdownButtonFormField`. Dialogs via `showDialog<T>` +
-  `AlertDialog` with `TextButton` (Cancelar) / `FilledButton` (Guardar).
+  `TextFormField`/`DropdownButtonFormField`. Long forms are screens with
+  `FormScaffold`, short ones are sheets with `FormSheet`; dialogs are only for
+  confirmations (`confirmDialog`).
 - Spacing rhythm: `EdgeInsets.all(16)` screen padding,
   `SizedBox(height: 8/12/16/24)`, `BorderRadius.circular(12–20)`.
 

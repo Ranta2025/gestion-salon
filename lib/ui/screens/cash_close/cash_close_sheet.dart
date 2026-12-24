@@ -6,6 +6,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../data/models/models.dart';
 import '../../../state/dashboard_controller.dart';
 import '../../widgets/dialogs.dart';
+import '../../widgets/form_sheet.dart';
 
 /// Bottom sheet: shows today's summary and confirms the cash close.
 Future<void> showCashCloseSheet(BuildContext context) async {
@@ -13,9 +14,8 @@ Future<void> showCashCloseSheet(BuildContext context) async {
   final totals = await controller.totalsForToday();
   if (!context.mounted) return;
 
-  final close = await showModalBottomSheet<CashClose>(
-    context: context,
-    isScrollControlled: true,
+  final close = await showFormSheet<CashClose>(
+    context,
     builder: (_) => _CashCloseSheet(
       totals: totals,
       previousNote: controller.todayClose?.note,
@@ -68,7 +68,6 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
       if (mounted) Navigator.pop(context, close);
     } catch (_) {
       if (!mounted) return;
-      // Shown here: a snack bar would stay hidden behind the sheet.
       setState(() {
         _busy = false;
         _failed = true;
@@ -79,74 +78,44 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
   @override
   Widget build(BuildContext context) {
     final totals = widget.totals;
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          0,
-          20,
-          20 + MediaQuery.viewInsetsOf(context).bottom,
+    return FormSheet(
+      title: 'Cierre de caja · Hoy',
+      saveIcon: Icons.lock_outline,
+      saveLabel: widget.updating ? 'Actualizar cierre' : 'Confirmar cierre',
+      savingLabel: 'Cerrando…',
+      saving: _busy,
+      error: _failed ? 'No se pudo cerrar la caja. Intentá de nuevo.' : null,
+      onSave: _close,
+      children: [
+        _SummaryRow(
+          label: 'Ingresos',
+          value: totals.income,
+          color: context.colors.incomeDeep,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Cierre de caja · Hoy',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 16),
-            _SummaryRow(
-              label: 'Ingresos',
-              value: totals.income,
-              color: context.colors.incomeDeep,
-            ),
-            _SummaryRow(
-              label: 'Gastos',
-              value: totals.expense,
-              color: context.colors.expenseDeep,
-            ),
-            const Divider(height: 24),
-            _SummaryRow(
-              label: 'Balance neto',
-              value: totals.net,
-              color: totals.net >= 0
-                  ? context.colors.incomeDeep
-                  : context.colors.expenseDeep,
-              emphasized: true,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _note,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Nota del cierre (opcional)',
-              ),
-            ),
-            if (_failed)
-              Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: Text(
-                  'No se pudo cerrar la caja. Intentá de nuevo.',
-                  style: TextStyle(color: context.colors.expenseDeep),
-                ),
-              ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              icon: const Icon(Icons.lock_outline),
-              label: Text(
-                _busy
-                    ? 'Cerrando…'
-                    : widget.updating
-                        ? 'Actualizar cierre'
-                        : 'Confirmar cierre',
-              ),
-              onPressed: _busy ? null : _close,
-            ),
-          ],
+        _SummaryRow(
+          label: 'Gastos',
+          value: totals.expense,
+          color: context.colors.expenseDeep,
         ),
-      ),
+        const Divider(height: 24),
+        _SummaryRow(
+          label: 'Balance neto',
+          value: totals.net,
+          color: totals.net >= 0
+              ? context.colors.incomeDeep
+              : context.colors.expenseDeep,
+          emphasized: true,
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _note,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Nota del cierre (opcional)',
+            prefixIcon: Icon(Icons.notes),
+          ),
+        ),
+      ],
     );
   }
 }

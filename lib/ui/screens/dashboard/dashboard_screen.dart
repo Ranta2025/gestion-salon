@@ -21,7 +21,7 @@ import '../cash_close/cash_close_history_screen.dart';
 import '../cash_close/cash_close_sheet.dart';
 import '../home_shell.dart';
 import '../movements/movement_form_screen.dart';
-import '../settings/goal_dialog.dart';
+import '../settings/monthly_goal.dart';
 
 /// What the owner checks and does every day goes first; the charts that are
 /// read once in a while go last.

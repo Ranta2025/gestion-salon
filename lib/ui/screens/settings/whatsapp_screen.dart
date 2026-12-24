@@ -93,7 +93,6 @@ class _LinkCardState extends State<_LinkCard> {
             CubanPhoneField(
               controller: _phone,
               label: 'Número de WhatsApp',
-              required: true,
               enabled: !controller.busy,
             ),
             const SizedBox(height: 12),
